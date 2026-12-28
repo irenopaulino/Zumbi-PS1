@@ -11,7 +11,10 @@ const CAMERAS := [                                                # [onde fica, 
 	[Vector3(-8.6, 1.5, 3.6), Vector3(-3.6, 1.1, -.6), 50.0, Rect2(-9, -5, 6.0, 6.7)]]
 const RAIO_HOMEM := .33
 const RAIO_ZUMBI := .32
-const SOCO := .55                                                 # segundos de um golpe
+const SOCO := .55
+const CHUTE := .78
+const MORDIDA := .95
+const DIST_MORDIDA := .84                                                 # segundos de um golpe
 static var lista: Array = []; static var tela := Vector2(426, 240)
 var cam := Camera3D.new(); var atual := -1; var tempo := 0.0; var barreira: Array = []; var redondos: Array = []; var caixas: Array = []; var laser := MeshInstance3D.new(); var risco := ImmediateMesh.new(); var placas: Array = []; var brilho := 0.0
 var homem: Gente; var h := {}; var zumbis: Array = []; var gotas: Array = []; var direcao := Vector2.ZERO; var correr := false; var comecou := false; var mudo := false; var alvo := Vector2(260, 130); var base := Basis.IDENTITY; var dir_velha := Vector2.ZERO; var sons := {}; var vez := 0; var onda := 0.0; var toque := false
@@ -129,10 +132,10 @@ func nova() -> void:
 	if homem: homem.queue_free(); h.sombra.queue_free()
 	for z in zumbis: z.g.queue_free(); z.sombra.queue_free()
 	zumbis = []; gotas = []; fagulhas = []; for n in nodoas: n.queue_free()
-	nodoas = []; homem = Gente.new(); add_child(homem); homem.monta(tex("homem")); h = {p = Vector2(.2, 3.2), v = Vector2.ZERO, giro = 0.0, fase = .25, vida = 4, tiros = PENTE, rec = 0.0, mira = 0.0, mirar = false, sobe = 0.0, espera = 0.0, coice = 0.0, soco = 0.0, golpe = 0, bateu = false, dor = 0.0, morto = 0.0, empurra = Vector2.ZERO, corre = false, sombra = mancha(Vector3.ZERO, Vector2(.95, .7)), alvo3 = Vector3(3, 1, 3), a = Vector3(3, 1, 3), quem = null, mortos = 0}
+	nodoas = []; homem = Gente.new(); add_child(homem); homem.monta(tex("homem")); h = {p = Vector2(.2, 3.2), v = Vector2.ZERO, giro = 0.0, fase = .25, vida = 4, tiros = PENTE, rec = 0.0, mira = 0.0, mirar = false, sobe = 0.0, espera = 0.0, coice = 0.0, soco = 0.0, chutando = false, golpe = 0, bateu = false, dor = 0.0, morto = 0.0, empurra = Vector2.ZERO, corre = false, sombra = mancha(Vector3.ZERO, Vector2(.95, .7)), alvo3 = Vector3(3, 1, 3), a = Vector3(3, 1, 3), quem = null, mortos = 0}
 	atual = -1; camera(); for p in [Vector2(-6.8, 3.4), Vector2(9.6, 2.6), Vector2(2.4, -4.4)]: nasce(p)
 var nascidos := 0
-func nasce(p: Vector2) -> void: var g := Gente.new(); add_child(g); var tipo := "podre" if FileAccess.file_exists("res://gente/podre.json") and (nascidos % 2 == 0) else "zumbi"; nascidos += 1; g.monta(tex(tipo), .88, false, tipo, (nascidos - 1) % 3); zumbis.append({g = g, p = p, giro = 0.0, fase = randf(), vida = 4.0, dor = 0.0, bote = 0.0, cai = 0.0, geme = randf_range(1, 5), vel = randf_range(.9, 1.15), manca = 0.0, v = Vector2.ZERO, empurra = Vector2.ZERO, sombra = mancha(Vector3.ZERO, Vector2(.95, .7))})
+func nasce(p: Vector2) -> void: var g := Gente.new(); add_child(g); var tipo := "podre" if FileAccess.file_exists("res://gente/podre.json") and (nascidos % 2 == 0) else "zumbi"; nascidos += 1; g.monta(tex(tipo), .88, false, tipo, [0,3,4,1,2][(nascidos - 1) % 5]); zumbis.append({g = g, p = p, giro = 0.0, fase = randf(), vida = 4.0, dor = 0.0, bote = 0.0, cai = 0.0, geme = randf_range(1, 5), vel = randf_range(.9, 1.15), manca = 0.0, v = Vector2.ZERO, empurra = Vector2.ZERO, sombra = mancha(Vector3.ZERO, Vector2(.95, .7))})
 func anda_para(p: Vector2, d: Vector2, r: float) -> Vector2:     # encosta e escorrega
 	p += d
 	for b in barreira:
@@ -147,7 +150,7 @@ func anda_corpo(p: Vector2, d: Vector2, raio: float, proprio = null) -> Vector2:
 	var outros := []
 	if proprio != null and h.morto <= 0: outros.append([h.p, RAIO_HOMEM])
 	for z in zumbis:
-		if z != proprio and z.vida > 0: outros.append([z.p, RAIO_ZUMBI])
+		if z != proprio and z.vida > 0: outros.append([z.p, DIST_MORDIDA-RAIO_HOMEM if z.bote>0 and proprio==null else RAIO_ZUMBI])
 	var n := maxi(1, ceili(d.length() / .055))
 	for _i in n:
 		var antigo := p
@@ -226,18 +229,28 @@ func atira() -> void:
 	if h.tiros <= 0: recarrega()
 var giro_fogo := 0.0; var rastro := 0.0
 func recarrega() -> void: if h.rec <= 0 and h.tiros < PENTE and h.morto <= 0 and h.soco <= 0: h.rec = RECARGA; toca("tira")
+func vira_para_ameaca(alcance: float) -> void:
+	var m = null; var k := alcance
+	for z in zumbis:
+		if z.vida > 0 and z.p.distance_to(h.p) < k: k=z.p.distance_to(h.p); m=z
+	if m: h.giro=atan2(m.p.x-h.p.x,m.p.y-h.p.y)
+
 func soca() -> void:
 	if h.morto > 0 or h.rec > 0 or h.soco > 0: return
-	h.soco = SOCO; h.bateu = false; h.golpe = 1 - h.golpe; h.pede = false; toca("golpe", -4); var m = null; var k := 1.9
-	for z in zumbis: if z.vida > 0 and z.p.distance_to(h.p) < k: k = z.p.distance_to(h.p); m = z
-	if m: h.giro = atan2(m.p.x - h.p.x, m.p.y - h.p.y)
+	h.soco=SOCO; h.chutando=false; h.bateu=false; h.golpe=1-h.golpe; h.pede=false
+	h.v *= .35; toca("golpe",-3); vira_para_ameaca(1.9)
+
+func chuta() -> void:
+	if h.morto > 0 or h.rec > 0 or h.soco > 0: return
+	h.soco=CHUTE; h.chutando=true; h.bateu=false; h.pede=false
+	h.v=Vector2.ZERO; h.mirar=false; toca("golpe",0); vira_para_ameaca(1.55)
 func fere(z: Dictionary, quanto: float, onde: Vector3, forca: float, parte := Gente.PEITO) -> void:
-	var d: Vector2 = (z.p - h.p).normalized(); var d3 := Vector3(d.x, .12, d.y); var testa := parte == Gente.CABECA; z.vida -= quanto; z.dor = .55; z.bote = 0; z.empurra = d * forca * 1.7
+	var d: Vector2 = (z.p - h.p).normalized(); var d3 := Vector3(d.x, .12, d.y); var testa := parte == Gente.CABECA; z.vida -= quanto; z.dor = .55; z.bote = 0; z.empurra = d * minf(forca,6.8) * 1.7
 	respinga(onde, 26 if testa else 14, d3 * 1.8 + Vector3(0, .5 if testa else .2, 0)); respinga(onde, 5, -d3 * .8); suja(Vector3(z.p.x + d.x * randf_range(.3, .9), 0, z.p.y + d.y * randf_range(.3, .9)), randf_range(.14, .28)); h.acertou = .14
 	var ombro: int = parte; if parte == Gente.PEITO: var l: Vector3 = z.g.global_transform.affine_inverse() * onde; ombro = Gente.BRACO_D if l.x < -.05 else Gente.BRACO_E if l.x > .05 else Gente.PEITO
 	z.g.tranco(Gente.PEITO, d3, 4.2 * forca); z.g.tranco(ombro if ombro < Gente.COXA_D else Gente.PELVE, d3, 4.5 * forca); z.g.tranco(Gente.CABECA, -d3 if parte != Gente.CABECA else d3, 5.0); z.g.torce((-1.0 if ombro == Gente.BRACO_D else 1.0 if ombro == Gente.BRACO_E else 0.0) * -9.0 * forca)
 	if parte >= Gente.COXA_D: z.manca = 1.6; z.g.assenta(2.2)
-	if z.vida <= 0: h.mortos += 1; z.cai = .001; z.g.morre(d3, 2.7 if testa else 2.4 * forca, parte); impacto(.085, .3, 45)
+	if z.vida <= 0: h.mortos += 1; z.cai = .001; z.g.morre(d3, 2.7 if testa else minf(3.4,1.5*forca), parte); impacto(.085, .3, 45)
 	else: impacto(.045, .1, 20)
 
 func sacode(dt: float) -> void:                                   # tremor em pontos inteiros da tela: parado, a imagem fica limpa
@@ -276,19 +289,32 @@ func _physics_process(dt: float) -> void:
 			var p := Vector3(h.p.x, 0, h.p.y); var baixo := p + Vector3(olha.x * .5, .1, olha.y * .5); var a: Vector3 = h.alvo3 if para.length() > .5 else p + Vector3(olha.x * 2, 1.2, olha.y * 2); if h.mira <= 0: a = p + Vector3(olha.x * 2, 1.0, olha.y * 2)
 			h.a = a if h.sobe < .1 or (h.a as Vector3).distance_to(a) > 9 else (h.a as Vector3).lerp(a, 1 - exp(-24 * dt)); F.aponta(baixo.lerp(h.a, smoothstep(0, 1, h.sobe)), 1 - h.rec / RECARGA if h.rec > 0 else 0.0, h.sobe)      # a mão persegue a mira, não gruda nela
 		if h.soco > 0:
-			h.soco = maxf(0, h.soco - dt); var u: float = 1 - h.soco / SOCO; F.soco(u, h.golpe)
-			if u > .12 and u < .45: h.p = anda_corpo(h.p, olha * 1.9 * dt, RAIO_HOMEM)      # o corpo vai junto com o golpe
-			var atingido := alvo_soco(olha, 1.13)
+			var chute_frontal: bool=h.chutando
+			var duracao := CHUTE if chute_frontal else SOCO
+			h.soco=maxf(0,h.soco-dt); var u: float=1-h.soco/duracao
+			if chute_frontal: F.chuta(u)
+			else: F.soco(u,h.golpe)
+			if not chute_frontal and u>.15 and u<.43: h.p=anda_corpo(h.p,olha*2.55*dt,RAIO_HOMEM)
+			var atingido := alvo_soco(olha,1.26 if chute_frontal else 1.13)
 			if not atingido.is_empty():
-				var centro: Vector2 = atingido.p
-				F.contato_soco = Vector3(centro.x, 1.32, centro.y)
-			if u > .42 and not h.bateu:
-				h.bateu = true
+				var centro: Vector2=atingido.p
+				if chute_frontal: F.contato_chute=Vector3(centro.x,.90,centro.y)
+				else: F.contato_soco=Vector3(centro.x,1.32,centro.y)
+			if u>.42 and not h.bateu:
+				h.bateu=true
 				if not atingido.is_empty():
-					var e: Vector2 = atingido.p - h.p
-					var ponto: Vector2 = atingido.p - e.normalized() * .27
-					fere(atingido, .8 + .8 * h.golpe, Vector3(ponto.x, 1.40, ponto.y), 1.7 + h.golpe * .5)
-					toca("soco", 5); impacto(.09, .35, 40); F.tranco(Gente.PEITO, -Vector3(e.x, 0, e.y).normalized(), 2.0)
+					var e: Vector2=atingido.p-h.p
+					var ponto: Vector2=atingido.p-e.normalized()*.29
+					if chute_frontal:
+						fere(atingido,.65,Vector3(ponto.x,.98,ponto.y),1.0,Gente.PELVE)
+						atingido.empurra=e.normalized()*10.5; atingido.dor=1.05; atingido.bote=0.0
+						atingido.v=Vector2.ZERO; atingido.g.tranco(Gente.PEITO,Vector3(e.x,.04,e.y),5.0)
+						atingido.g.assenta(.65); toca("corpo",4); impacto(.095,.35,55); F.assenta(.35)
+					else:
+						fere(atingido,1.0+.8*h.golpe,Vector3(ponto.x,1.40,ponto.y),2.15+h.golpe*.45)
+						toca("soco",6); impacto(.08,.30,42)
+						F.tranco(Gente.PEITO,-Vector3(e.x,0,e.y).normalized(),2.4)
+			if h.soco<=0: h.chutando=false
 		if h.rec > 0: var r: float = h.rec; h.rec -= dt; if r > .45 and h.rec <= .45: toca("poe"); F.coice_v -= 9; F.vazia = false; F.ferrolho = 1.0
 		if h.rec <= 0 and h.rec + dt > 0 and h.tiros < PENTE and h.get("rr", false): h.tiros = PENTE
 		h.rr = h.rec > 0
@@ -316,23 +342,42 @@ func zumbi(z: Dictionary, dt: float) -> void:
 		if z.cai > 14: g.queue_free(); z.sombra.queue_free(); zumbis.erase(z)
 		return
 	var e: Vector2 = h.p - z.p; z.geme -= dt; if z.geme < 0: z.geme = randf_range(4, 9); toca("geme%d" % (randi() % 3), -6 - e.length())
-	z.empurra *= exp(-7 * dt); z.p = anda_corpo(z.p, z.empurra * dt, RAIO_ZUMBI, z); z.manca = maxf(0, z.manca - dt); var quer := Vector2.ZERO; g.arrasta(z.fase, tempo + z.vel * 40, 0.0, smoothstep(3.4, 1.3, e.length()) if comecou and h.morto <= 0 else 0.0, z.v.length() < .06 and z.dor <= 0 and z.bote <= 0)
+	z.empurra *= exp(-(5.0 if z.dor>.6 else 7.0) * dt); z.p = anda_corpo(z.p, z.empurra * dt, RAIO_ZUMBI, z); z.manca = maxf(0, z.manca - dt); var quer := Vector2.ZERO; g.arrasta(z.fase, tempo + z.vel * 40, 0.0, smoothstep(3.4, 1.3, e.length()) if comecou and h.morto <= 0 else 0.0, z.v.length() < .06 and z.dor <= 0 and z.bote <= 0)
 	if z.dor > 0: z.dor -= dt; z.fase -= z.empurra.length() * dt / g.passada("zumbi%d" % g.jeito)
 	elif z.bote > 0:
-		var a: float = z.bote; z.bote -= dt; if z.bote < .6 and z.bote > .35 and e.length() > .55: z.p = anda_corpo(z.p, e.normalized() * 1.7 * dt, RAIO_ZUMBI, z); z.fase += 1.7 * dt / g.passada("zumbi%d" % g.jeito)
-		g.arrasta(z.fase, tempo, 1 - z.bote / .8)
-		if a > .36 and z.bote <= .36 and e.length() < 1.05 and h.morto <= 0 and h.dor <= 0: h.vida -= 1; h.dor = .9; h.empurra = e.normalized() * 3.4; toca("dor"); toca("soco", 2); impacto(.10, .6, 90); homem.tranco(Gente.PEITO, Vector3(e.x, .1, e.y).normalized(), 9.0); homem.tranco(Gente.CABECA, Vector3(e.x, 0, e.y).normalized(), 6.0); suja(Vector3(h.p.x, 0, h.p.y), .2); respinga(Vector3(h.p.x, 1.4, h.p.y), 8, Vector3(e.x, .3, e.y)); if h.vida <= 0: h.morto = .001
-	elif not comecou or h.morto > 0: pass
-	elif e.length() < .8: z.bote = .8
+		var antes: float=z.bote; z.bote=maxf(0,z.bote-dt)
+		var u: float=1-z.bote/MORDIDA
+		# Separação maior para a inclinação do tronco, sem atravessar jogador.
+		if u>.20 and u<.47 and e.length()>.001:
+			var avanço := clampf(e.length()-DIST_MORDIDA,-.10,.12)
+			z.p=anda_corpo(z.p,e.normalized()*avanço*minf(1,dt*13),DIST_MORDIDA-RAIO_HOMEM,z)
+		e=h.p-z.p
+		var dist := e.length()
+		var dir := e.normalized()
+		var giro_alvo := atan2(dir.x,dir.y)
+		z.giro=lerp_angle(z.giro,giro_alvo,1.0-exp(-18*dt))
+		g.rotation.y=z.giro; g.position=Vector3(z.p.x,0,z.p.y)
+		g.morde(u,tempo,Vector3(h.p.x,1.43,h.p.y))
+		# O dano acontece uma única vez, no contato da mordida.
+		if antes>MORDIDA*.51 and z.bote<=MORDIDA*.51 and dist<=.96 and absf(angle_difference(z.giro,giro_alvo))<.45 and h.morto<=0 and h.dor<=0:
+			h.vida-=1; h.dor=.9; h.empurra=dir*1.85
+			toca("dor"); toca("acerta",0); toca("geme%d" % (g.jeito%3),-2); impacto(.065,.21,35)
+			homem.tranco(Gente.PEITO,Vector3(dir.x,0,dir.y),3.5)
+			homem.tranco(Gente.CABECA,Vector3(dir.x,0,dir.y),2.8)
+			respinga(Vector3(h.p.x-dir.x*.18,1.48,h.p.y-dir.y*.18),5,Vector3(dir.x,.2,dir.y))
+			if h.vida<=0: h.morto=.001
+	elif not comecou or h.morto>0: pass
+	elif e.length()<.98: z.bote=MORDIDA; z.v=Vector2.ZERO
+
 	else:
 		var d := e.normalized(); for o in zumbis: if o != z and o.vida > 0 and o.p.distance_to(z.p) < 1.1: d += (z.p - o.p).normalized() * (1.1 - o.p.distance_to(z.p)) * 3.5
 		var cadencia := 1.0 + .13 * sin(z.fase * TAU + g.lado_manca * 1.2) + .05 * cos(z.fase * TAU * 2.0)
-		var pressa: float = z.vel * g.ritmo() * cadencia * (.45 if z.manca > 0 else 1.0); quer = d.normalized() * pressa
+		var pressa: float = z.vel * g.ritmo() * cadencia * (.80 if g.variante_zumbi==4 else 1.0) * (.45 if z.manca > 0 else 1.0); quer = d.normalized() * pressa
 	z.v = z.v.lerp(quer, 1 - exp(-(4.0 if quer != Vector2.ZERO else 7.0) * dt)) if z.dor <= 0 and z.bote <= 0 else z.v * exp(-8 * dt)      # pega e perde embalo como corpo pesado
 	if quer != Vector2.ZERO or z.v.length() > .02:
 		var novo := anda_corpo(z.p, z.v * dt, RAIO_ZUMBI, z); if novo.distance_to(z.p) < z.v.length() * dt * .4: novo = anda_corpo(z.p, Vector2(-z.v.y, z.v.x) * dt * (1.0 if z.vel > 1 else -1.0), RAIO_ZUMBI, z)
 		z.fase += novo.distance_to(z.p) / g.passada("zumbi%d" % g.jeito); z.p = novo
-	if e.length() > .1: z.giro = lerp_angle(z.giro, atan2(e.x, e.y), 1 - exp(-3.5 * dt))
+	if e.length() > .1 and z.bote<=0: z.giro = lerp_angle(z.giro, atan2(e.x, e.y), 1 - exp(-3.5 * dt))
 	g.position = Vector3(z.p.x, 0, z.p.y); g.rotation.y = z.giro; z.sombra.position = Vector3(z.p.x, .013, z.p.y)
 	g.aplica(dt)
 func e_longe(p: Vector3) -> float: return cam.global_position.distance_to(p) * .8

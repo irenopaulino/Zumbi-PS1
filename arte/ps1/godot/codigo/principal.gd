@@ -13,6 +13,7 @@ func area(n: String) -> Rect2:
 		"alavanca": return Rect2(m, size.y - m - u * 2.1, u * 2.1, u * 2.1)
 		"atira": return Rect2(size.x - m - u * 1.8, size.y - m - u, u * 1.8, u)
 		"soca": return Rect2(size.x - m - u * 1.8, size.y - m * 1.7 - u * 2, u * 1.8, u)
+		"chuta": return Rect2(size.x - m - u * 1.8, size.y - m * 2.4 - u * 3, u * 1.8, u)
 		"mirar": return Rect2(size.x - m * 1.7 - u * 3.6, size.y - m - u, u * 1.8, u)
 		"recarrega": return Rect2(size.x - m * 1.7 - u * 2.9, size.y - m * 1.7 - u * 2, u * 1.1, u)
 		"cheia": return Rect2(size.x - 44 * ui, 4 * ui, 40 * ui, 40 * ui)
@@ -33,6 +34,7 @@ func _input(e: InputEvent) -> void:
 			KEY_SPACE: mundo.atira()
 			KEY_R: mundo.recarrega()
 			KEY_E: mundo.soca()
+			KEY_C: mundo.chuta()
 			KEY_Q: mundo.troca_mira()
 			KEY_M: mundo.mudo = not mundo.mudo
 	elif e is InputEventMouseMotion:
@@ -61,6 +63,7 @@ func clique(p: Vector2, i: int) -> void:
 	if i < 0: mundo.alvo = p / ponto; mundo.atira(); return
 	if area("alavanca").has_point(p): alav = i; puxa(p)
 	elif area("soca").has_point(p): mundo.soca()
+	elif area("chuta").has_point(p): mundo.chuta()
 	elif area("mirar").has_point(p): mundo.troca_mira()
 	elif mundo.h.mirar and area("atira").has_point(p): mundo.atira()
 	elif area("recarrega").has_point(p): mundo.recarrega()
@@ -84,7 +87,7 @@ func desenha() -> void:
 	c = area("cheia").get_center(); for a in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]: var o: Vector2 = c + a * 4.5 * z; P.draw_rect(Rect2(o - Vector2(.5 + maxf(0, a.x) * 2, .5) * z, Vector2(3, 1) * z), Color("17141f")); P.draw_rect(Rect2(o - Vector2(.5, .5 + maxf(0, a.y) * 2) * z, Vector2(1, 3) * z), Color("17141f"))
 	if not mundo.comecou:
 		P.draw_rect(Rect2(Vector2.ZERO, size), Color("17141f", .72)); escreve("A Cabana na Mata", -118, 32, "d3dcc0"); escreve("Teste em PS1", -84, 16, "d3b48a")
-		var L := ["Alavanca: andar    Até o fim: correr", "Mirar: anda devagar    Soltar: corre"] if mundo.toque else ["WASD: andar    Shift: correr    E: socar", "Botão direito: mirar e soltar    Clique: atirar"]
+		var L := ["Alavanca: andar    Até o fim: correr", "Mirar: anda devagar    Soltar: corre"] if mundo.toque else ["WASD: andar    Shift: correr    E: socar    C: chutar", "Botão direito: mirar e soltar    Clique: atirar"]
 		for i in L.size(): escreve(L[i], -52 + i * 26, 16, "d3dcc0")
 		for b in [["abre_cheia", "4a1a1c", "Jogar em tela cheia", 61], ["abre_assim", "333a3c", "Jogar sem tela cheia", 120]]: P.draw_rect(area(b[0]), Color("17141f")); P.draw_rect(area(b[0]).grow(-3 * gi()), Color(b[1])); escreve(b[2], b[3], 16, "d3dcc0")
 		return
@@ -93,7 +96,7 @@ func desenha() -> void:
 	for i in 12: P.draw_rect(Rect2((8 + i * 4) * k, 18 * k, 4 * k, 9 * k), Color("17141f")); P.draw_rect(Rect2((9 + i * 4) * k, 19 * k, 2 * k, 7 * k), Color("d3b48a" if i < cheio else "333a3c"))
 	if mundo.toque and fim < 0:
 		var q := area("alavanca"); P.draw_rect(q, Color("333a3c", .6)); P.draw_rect(q, Color("17141f"), false, 3 * ui); var m := Vector2(36, 36) * ui; caixa(Rect2(q.get_center() - m / 2 + alav_v * q.size.x * (.42 if fundo_alav else .3), m), "934a4c" if fundo_alav else "847c73")
-		caixa(area("soca"), "333a3c"); texto("Socar", area("soca").get_center()); caixa(area("mirar"), "934a4c" if h.mirar else "333a3c"); texto("Soltar" if h.mirar else "Mirar", area("mirar").get_center()); caixa(area("recarrega"), "333a3c"); c = area("recarrega").get_center(); for i in 3: P.draw_rect(Rect2(c + Vector2(-5.5 + i * 4, -5) * z, Vector2(3, 10) * z), Color("d3dcc0"))
+		caixa(area("chuta"), "4a3a2c"); texto("Chutar", area("chuta").get_center()); caixa(area("soca"), "333a3c"); texto("Socar", area("soca").get_center()); caixa(area("mirar"), "934a4c" if h.mirar else "333a3c"); texto("Soltar" if h.mirar else "Mirar", area("mirar").get_center()); caixa(area("recarrega"), "333a3c"); c = area("recarrega").get_center(); for i in 3: P.draw_rect(Rect2(c + Vector2(-5.5 + i * 4, -5) * z, Vector2(3, 10) * z), Color("d3dcc0"))
 		if h.mirar: caixa(area("atira"), "4a1a1c"); texto("Atirar", area("atira").get_center())
 	if h.dor > .55 and fim < 0:                                  # levou mordida: a borda da tela fecha em vermelho
 		var b := roundf((h.dor - .55) / .35 * 9) * k
