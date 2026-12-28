@@ -101,7 +101,10 @@ func _input(e: InputEvent) -> void:
 			KEY_Q: mundo.troca_mira()
 			KEY_M: mundo.mudo = not mundo.mudo
 	elif e is InputEventMouseMotion:
-		if not mundo.toque: mundo.alvo = e.position / ponto
+		if not mundo.toque:
+			if mundo.h.mirar:
+				mundo.alvo = (mundo.alvo + e.relative / ponto).clamp(Vector2.ONE*3,size/ponto-Vector2.ONE*3)
+			else: mundo.alvo = e.position / ponto
 	elif e is InputEventMouseButton and e.pressed and not (mundo.toque and e.device == -1):
 		if e.button_index == MOUSE_BUTTON_RIGHT and mundo.comecou and fim < 0: mundo.troca_mira()
 		elif e.button_index == MOUSE_BUTTON_LEFT: mundo.toque = false; clique(e.position, -1)
@@ -124,7 +127,10 @@ func clique(p: Vector2, i: int) -> void:
 		elif area("abre_assim").has_point(p): inicio()
 		return
 	if fim >= 0: fim = -1; mundo.nova(); return
-	if i < 0: mundo.alvo = p / ponto; mundo.atira(); return
+	if i < 0:
+		if not mundo.h.mirar: mundo.alvo = p / ponto
+		mundo.atira()
+		return
 	if dentro_botao("alavanca",p): alav = i; puxa(p); return
 	for n in ["soca","chuta","mirar","atira","recarrega"]:
 		if not dentro_botao(n,p): continue
