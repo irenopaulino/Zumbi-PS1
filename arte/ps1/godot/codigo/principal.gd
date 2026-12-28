@@ -4,7 +4,7 @@ extends Control
 var ponto := 3; var ui := 1.0; var alav := -1; var alav_v := Vector2.ZERO; var fundo_alav := false; var dedo := -1; var fim := -1; var recado := 0.0; var fonte: FontFile = load("res://arte/mortos.ttf")
 func _ready() -> void:
 	fonte.antialiasing = TextServer.FONT_ANTIALIASING_NONE; fonte.hinting = TextServer.HINTING_NONE; fonte.subpixel_positioning = TextServer.SUBPIXEL_POSITIONING_DISABLED
-	mundo.toque = DisplayServer.is_touchscreen_available() and OS.has_feature("mobile") or OS.has_feature("web_android") or OS.has_feature("web_ios"); mundo.morreu.connect(func(n): fim = n); get_viewport().size_changed.connect(tamanho); tamanho(); $Painel.draw.connect(desenha)
+	mundo.toque = DisplayServer.is_touchscreen_available() and OS.has_feature("mobile") or OS.has_feature("web_android") or OS.has_feature("web_ios"); mundo.morreu.connect(func(n): fim = n); get_viewport().size_changed.connect(tamanho); tamanho(); $Painel.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR; $Painel.draw.connect(desenha)
 func tamanho() -> void: ponto = maxi(1, roundi(minf(size.y, size.x * .75) / 240)); $Tela.stretch_shrink = ponto; ui = maxf(1, minf(size.x, size.y) / 400.0 if mundo.toque else size.y / 720.0); mundo.tamanho((size / ponto).ceil())
 func gi() -> float: return maxf(.8, minf(size.x / 440, size.y / 330))
 var botoes_pressionados := {}
@@ -93,49 +93,37 @@ func _process(dt: float) -> void:
 func escreve(t: String, y: float, tam: int, cor: String) -> void: var s := 16 * maxi(1, floori(tam * gi() / 16.0)); var w := fonte.get_string_size(t, 0, -1, s).x; $Painel.draw_string(fonte, (size / 2 + Vector2(-w / 2, y * gi() + s * .32)).round(), t, 0, -1, s, Color(cor))
 func texto(t: String, c: Vector2, cor := "d3dcc0") -> void: var s := 16 * maxi(1, roundi(17 * ui / 16.0)); var w := fonte.get_string_size(t, 0, -1, s).x; $Painel.draw_string(fonte, (c + Vector2(-w / 2, s * .32)).round(), t, 0, -1, s, Color(cor))
 func caixa(r: Rect2, cor: String) -> void: $Painel.draw_rect(r, Color("17141f")); $Painel.draw_rect(r.grow(-3 * ui), Color(cor))
-func forma_icone(c:Vector2,k:float,pp:Array,cor:Color)->void:
-	var v:=PackedVector2Array()
-	for p:Vector2 in pp: v.append(c+p*k)
-	$Painel.draw_colored_polygon(v,cor)
-func traco_icone(c:Vector2,k:float,a:Vector2,b:Vector2,cor:Color,w:=1.8)->void:
-	$Painel.draw_line(c+a*k,c+b*k,cor,maxf(1.4,w*k),true)
+# Licensed, recognizable game icon silhouettes. Their transparent backgrounds
+# are only composited here; the terrain and scene shaders are unchanged.
+const ICONES := {
+	"atira": preload("res://arte/controles/atira.svg"),
+	"mirar": preload("res://arte/controles/mirar.svg"),
+	"soca": preload("res://arte/controles/soca.svg"),
+	"chuta": preload("res://arte/controles/chuta.svg"),
+	"recarrega": preload("res://arte/controles/recarrega.svg")
+}
 func botao_acao(n:String,h:Dictionary)->void:
 	var p:CanvasItem=$Painel; var q:=area(n); var c:=q.get_center(); var r:=q.size.x*.5
 	var ativo:bool=botoes_pressionados.values().has(n) or (n=="mirar" and h.mirar)
 	var disp:bool=(n!="atira" or h.mirar) and (n!="recarrega" or h.tiros < Mundo.PENTE) and h.morto<=0
-	var base:=Color("5c2628",.88) if ativo else Color("1b1d1e",.66)
-	var borda:=Color("d08d76",.94) if ativo else Color("c4bfaa",.70 if disp else .22)
-	var cor:=Color("eee5cb",.97 if disp else .30)
-	if n=="atira" and h.mirar and not ativo: base=Color("653234",.82)
-	p.draw_circle(c,r,Color("101113",.55),true,-1,true)
-	p.draw_circle(c,r-3,base,true,-1,true)
-	p.draw_arc(c,r-2,0,TAU,48,borda,2.0 if ativo else 1.6,true)
-	p.draw_arc(c,r-6,PI*.12,PI*.88,24,Color("ddd4bd",.14 if disp else .05),1,true)
-	var k:=r/16.0
-	match n:
-		"mirar":
-			p.draw_arc(c,7.0*k,0,TAU,36,cor,1.6*k,true)
-			for d in [Vector2.UP,Vector2.DOWN,Vector2.LEFT,Vector2.RIGHT]:
-				p.draw_line(c+d*5*k,c+d*10*k,cor,1.6*k,true)
-			p.draw_circle(c,1.1*k,cor,true,-1,true)
-		"atira":
-			forma_icone(c,k,[Vector2(-10,-6),Vector2(10,-6),Vector2(10,-1),Vector2(1,-1),Vector2(-1,3),Vector2(-4,3),Vector2(-6,10),Vector2(-10,10),Vector2(-8,0),Vector2(-10,0)],cor)
-			p.draw_arc(c+Vector2(-1,1)*k,3*k,0,PI,12,cor,1.3*k,true)
-		"recarrega":
-			p.draw_rect(Rect2(c+Vector2(-3,-6)*k,Vector2(6,12)*k),cor,true)
-			p.draw_rect(Rect2(c+Vector2(-4,5)*k,Vector2(8,2)*k),cor,true)
-			p.draw_arc(c,9.3*k,-PI*.77,PI*.76,32,cor,1.5*k,true)
-			forma_icone(c,k,[Vector2(-9,-4),Vector2(-10,2),Vector2(-4,0)],cor)
-		"soca":
-			forma_icone(c,k,[Vector2(-9,-4),Vector2(-7,-8),Vector2(3,-8),Vector2(8,-5),Vector2(8,1),Vector2(3,5),Vector2(3,9),Vector2(-5,9),Vector2(-6,4),Vector2(-9,1)],cor)
-			for x in [-4,0,4]: traco_icone(c,k,Vector2(x,-7),Vector2(x,-3),base,1.0)
-			traco_icone(c,k,Vector2(-7,1),Vector2(1,1),base,1.0)
-		"chuta":
-			# Stylized boot extended diagonally, not a text label.
-			forma_icone(c,k,[Vector2(-9,-8),Vector2(-3,-10),Vector2(3,0),Vector2(9,-1),Vector2(11,2),Vector2(9,5),Vector2(0,8),Vector2(-4,6)],cor)
-			traco_icone(c,k,Vector2(0,5),Vector2(9,2),base,1.2)
+	var principal:=n=="atira"
+	var base:=Color("5c2628",.96) if ativo else Color("212126",.90)
+	var borda:=Color("ecc0a3",.98) if ativo else Color("a69d8c",.88 if disp else .50)
+	var cor:=Color("f3ecd9",1.0 if disp else .58)
+	if principal: base=Color("7c3436",.95) if h.mirar else Color("482729",.88)
+	# layered rim, a clear pressed state and a high-contrast glyph at real size
+	p.draw_circle(c+Vector2(0,2.5),r,Color("09090a",.76),true,-1,true)
+	p.draw_circle(c,r-1,Color("131419",.94),true,-1,true)
+	p.draw_circle(c,r-4,base,true,-1,true)
+	p.draw_arc(c,r-2.5,0,TAU,64,borda,2.4 if ativo else 1.8,true)
+	p.draw_arc(c,r-5.5,PI*1.05,PI*1.93,30,Color("ffffff",.23 if disp else .10),1.6,true)
+	p.draw_arc(c,r-5.5,PI*.10,PI*.94,30,Color("090909",.50),1.8,true)
+	var d:=Vector2.ONE*r*(1.25 if principal else 1.21)
+	var icone:Texture2D=ICONES[n]
+	p.draw_texture_rect(icone,Rect2(c-d/2+Vector2(0,1.2),d),false,Color("09090a",.68))
+	p.draw_texture_rect(icone,Rect2(c-d/2,d),false,cor)
 	if n=="recarrega" and h.rec>0:
-		p.draw_arc(c,r-5,-PI*.5,-PI*.5+TAU*(1-h.rec/Mundo.RECARGA),32,Color("d3b48a"),2.4,true)
+		p.draw_arc(c,r-3,-PI*.5,-PI*.5+TAU*(1-h.rec/Mundo.RECARGA),48,Color("d3b48a"),3.0,true)
 func desenha() -> void:
 	var P := $Painel; var k := float(ponto); var h: Dictionary = mundo.h; var z := 2.2 * ui; var c := area("som").get_center()
 	P.draw_colored_polygon(PackedVector2Array([c + Vector2(-5, -2) * z, c + Vector2(-2, -2) * z, c + Vector2(1, -5) * z, c + Vector2(1, 5) * z, c + Vector2(-2, 2) * z, c + Vector2(-5, 2) * z]), Color("17141f"))

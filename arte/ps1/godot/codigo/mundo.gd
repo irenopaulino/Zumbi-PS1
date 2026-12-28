@@ -23,7 +23,8 @@ var homem: Gente; var h := {}; var zumbis: Array = []; var gotas: Array = []; va
 var audio_espacial: Array[AudioStreamPlayer3D] = []
 var audio_ouvinte := AudioListener3D.new()
 var audio_licenciado := {}
-const MIX_DB := {"tiro": -3.0, "passo": -13.0, "capsula": -25.0, "seco": -10.0, "tira": -8.0, "dor": -9.0, "morte_heroi": -10.0, "soco": -8.0, "acerta": -10.0, "cabeca": -11.0, "corpo": -10.0, "mordida": -12.0, "golpe": -19.0, "geme": -15.0, "ataca": -14.0, "ferido": -17.0}
+const DISPARO_REAL := preload("res://som/tiro_real.ogg")
+const MIX_DB := {"tiro": -1.5, "passo": -13.0, "capsula": -25.0, "seco": -10.0, "tira": -8.0, "dor": -9.0, "morte_heroi": -10.0, "soco": -8.0, "acerta": -10.0, "cabeca": -11.0, "corpo": -10.0, "mordida": -12.0, "golpe": -19.0, "geme": -15.0, "ataca": -14.0, "ferido": -17.0}
 var congela := 0.0; var treme := 0.0; var chute := Vector2.ZERO; var fagulhas: Array = []; var nodoas: Array = []; var claro := 0.0
 
 static func material(t: Texture2D, sh := "ps1") -> ShaderMaterial:
@@ -49,6 +50,8 @@ func _ready() -> void:
 			var caminho := "res://som/licenciado/%s_%d.ogg" % [n,i]
 			if ResourceLoader.exists(caminho): clips.append(load(caminho))
 		if not clips.is_empty(): audio_licenciado[n] = clips
+	audio_licenciado["tiro"] = [DISPARO_REAL]
+	sons["tiro"] = DISPARO_REAL
 	for i in 16:
 		var fonte := AudioStreamPlayer3D.new()
 		fonte.unit_size = 2.5; fonte.max_distance = 18.0
