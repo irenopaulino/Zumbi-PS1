@@ -6,3 +6,4 @@ License: https://mocap.cs.cmu.edu/faqs.php
 No procedural leg IK is applied during this clip.
 
 Revised: upper-body motion is blended from the capture; lower-body action is an authored push-kick keyframe sequence: chamber, extension, recoil and grounded recovery. Foot angle at full extension is 54 degrees upward.
+Blueprint revision: 16.6° measured torso counter-lean at impact, high guard, left boot pivot 30° about its planted ball, hip thrust, linearly extended leg with 7° knee buffer and 60° boot inclination. Guard positions generated with fixed-length arm chain; no procedural leg stretch.
