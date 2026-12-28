@@ -78,19 +78,28 @@ func executa() -> void:
 	var esticou := 0.0
 	var separacao_chute := 10.0
 	var ossos_chute := true
-	for i in 90:
+	var joelho_recolhido := false
+	var extensao_diagonal := false
+	for i in 110:
 		m._physics_process(1.0/60.0)
 		maior=maxf(maior,h.p.distance_to(z.p))
 		esticou=maxf(esticou,F.gpos[Gente.PE_D].z)
 		separacao_chute=minf(separacao_chute,h.p.distance_to(z.p))
 		if F.nome=="chuta":
+			var coxa: Vector3 = F.gpos[Gente.CANELA_D]-F.gpos[Gente.COXA_D]
+			var canela: Vector3 = F.gpos[Gente.PE_D]-F.gpos[Gente.CANELA_D]
+			if coxa.y > .06 and coxa.z > .30 and canela.y < -.30: joelho_recolhido = true
+			var pe: Vector3 = F.ggiro[Gente.PE_D] * Vector3.BACK
+			if joelho_recolhido and coxa.normalized().dot(canela.normalized()) > .96 and coxa.z > .30 and canela.z > .30 and pe.y > .50 and pe.z > .35:
+				extensao_diagonal=true
 			for k in range(1,17):
 				var pai:int=Gente.PAI[k]
 				if absf(F.gpos[k].distance_to(F.gpos[pai])-F.lugar[k].distance_to(F.lugar[pai]))>.001: ossos_chute=false
 	verifica(maior>=1.65,"chute afasta o zumbi (distância máxima %.2f m)"%maior)
 	verifica(z.vida<4.0,"chute acerta o zumbi")
 	verifica(esticou>.35,"perna estende à frente (%.2f m)"%esticou)
-	verifica(ossos_chute,"captura CMU mantém todos os comprimentos dos ossos")
+	verifica(ossos_chute,"chute mantém todos os comprimentos dos ossos")
+	verifica(joelho_recolhido and extensao_diagonal,"joelho sobe e dobra antes da extensão; pé diagonal")
 	verifica(separacao_chute>=.644,"chute não atravessa o corpo (%.3f m)"%separacao_chute)
 	# Mordida: aproximação limitada, contato da cabeça e do tronco, dano único.
 	m.comecou=true; h.p=Vector2(0,3); h.dor=0.0; h.vida=4; h.morto=0.0; h.empurra=Vector2.ZERO

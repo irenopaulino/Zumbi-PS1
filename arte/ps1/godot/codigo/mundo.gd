@@ -12,7 +12,7 @@ const CAMERAS := [                                                # [onde fica, 
 const RAIO_HOMEM := .33
 const RAIO_ZUMBI := .32
 const SOCO := .55
-const CHUTE := 1.0333333
+const CHUTE := 1.1666667
 const MORDIDA := .95
 const DIST_MORDIDA := .84                                                 # segundos de um golpe
 static var lista: Array = []; static var tela := Vector2(426, 240)
@@ -358,7 +358,7 @@ func _physics_process(dt: float) -> void:
 				var centro: Vector2=atingido.p
 				if not chute_frontal: F.contato_soco=Vector3(centro.x,1.32,centro.y)
 			var contato_real := false
-			if chute_frontal and not atingido.is_empty() and u>.20 and u<.53:
+			if chute_frontal and not atingido.is_empty() and u>.34 and u<.57:
 				var pe := F.ponta_chute()
 				var alvo_local: Vector2 = atingido.p-h.p
 				var lado := Vector2(olha.y,-olha.x)

@@ -4,3 +4,5 @@ The data used in this project was obtained from mocap.cs.cmu.edu. The database w
 Source: https://github.com/una-dinosauria/cmu-mocap/blob/master/data/135/135_04.bvh
 License: https://mocap.cs.cmu.edu/faqs.php
 No procedural leg IK is applied during this clip.
+
+Revised: upper-body motion is blended from the capture; lower-body action is an authored push-kick keyframe sequence: chamber, extension, recoil and grounded recovery. Foot angle at full extension is 54 degrees upward.

@@ -343,7 +343,8 @@ func limita_soco() -> void:
 		if polo.length_squared() < .02: polo = Vector3(braco_soco*.8,-.6,0)
 		braco(braco_soco, mao.lerp(alvo,estende), polo, gira_de(o+2), 1.0)
 
-# Chute frontal real: CMU 135_04, 120 Hz, retarget para os 17 ossos.
+# Chute frontal de empurrão: pernas em poses anatômicas explícitas (joelho recolhido, extensão, pé diagonal).
+# O movimento de braços deriva da captura CMU 135_04.
 # O movimento horizontal é tratado pelo controlador com colisão.
 func chuta(u: float) -> Vector2:
 	toca("chuta",u,false)
