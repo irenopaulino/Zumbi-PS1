@@ -1,0 +1,6 @@
+CMU Motion Capture Database — subject 135, trial 04 ("Front Kick"), 120 Hz.
+Retargeted frames 324–448 to the game's 17-bone skeleton, 30 Hz.
+The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.
+Source: https://github.com/una-dinosauria/cmu-mocap/blob/master/data/135/135_04.bvh
+License: https://mocap.cs.cmu.edu/faqs.php
+No procedural leg IK is applied during this clip.

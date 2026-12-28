@@ -12,7 +12,7 @@ const CAMERAS := [                                                # [onde fica, 
 const RAIO_HOMEM := .33
 const RAIO_ZUMBI := .32
 const SOCO := .55
-const CHUTE := .78
+const CHUTE := 1.0333333
 const MORDIDA := .95
 const DIST_MORDIDA := .84                                                 # segundos de um golpe
 static var lista: Array = []; static var tela := Vector2(426, 240)
@@ -23,7 +23,7 @@ var homem: Gente; var h := {}; var zumbis: Array = []; var gotas: Array = []; va
 var audio_espacial: Array[AudioStreamPlayer3D] = []
 var audio_ouvinte := AudioListener3D.new()
 var audio_licenciado := {}
-const MIX_DB := {"tiro": -6.0, "seco": -10.0, "tira": -8.0, "dor": -9.0, "morte_heroi": -10.0, "soco": -8.0, "acerta": -10.0, "cabeca": -11.0, "corpo": -10.0, "mordida": -12.0, "golpe": -19.0, "geme": -13.0, "ataca": -11.0, "ferido": -14.0}
+const MIX_DB := {"tiro": -3.0, "passo": -13.0, "capsula": -25.0, "seco": -10.0, "tira": -8.0, "dor": -9.0, "morte_heroi": -10.0, "soco": -8.0, "acerta": -10.0, "cabeca": -11.0, "corpo": -10.0, "mordida": -12.0, "golpe": -19.0, "geme": -15.0, "ataca": -14.0, "ferido": -17.0}
 var congela := 0.0; var treme := 0.0; var chute := Vector2.ZERO; var fagulhas: Array = []; var nodoas: Array = []; var claro := 0.0
 
 static func material(t: Texture2D, sh := "ps1") -> ShaderMaterial:
@@ -43,7 +43,7 @@ func _ready() -> void:
 	laser.mesh = risco; var ml := StandardMaterial3D.new(); ml.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; ml.vertex_color_use_as_albedo = true; ml.vertex_color_is_srgb = true; ml.cull_mode = BaseMaterial3D.CULL_DISABLED; laser.material_override = ml; laser.extra_cull_margin = 90; laser.layers = 1; add_child(laser)
 	for n in ["tiro", "seco", "tira", "poe", "acerta", "passo", "golpe", "soco", "cabeca", "capsula", "passo0", "passo1", "passo2", "corpo", "dor", "geme0", "geme1", "geme2"]: sons[n] = load("res://som/%s.wav" % n)
 	for _i in 12: var p := AudioStreamPlayer.new(); p.name = "s%d" % _i; add_child(p)
-	for n in ["tiro","seco","tira","dor","morte_heroi","soco","acerta","cabeca","corpo","mordida","golpe","geme0","geme1","ataca0","ataca1","ferido0","ferido1"]:
+	for n in ["tiro","seco","tira","dor","morte_heroi","soco","acerta","cabeca","corpo","mordida","golpe","geme0","geme1","ataca0","ataca1","ferido0","ferido1","capsula","passo0","passo1","passo2"]:
 		var clips := []
 		for i in 3:
 			var caminho := "res://som/licenciado/%s_%d.ogg" % [n,i]
@@ -216,7 +216,7 @@ func toca(n: String, db := 0.0, pos := Vector3.INF) -> void:
 	var categoria := chave.rstrip("0123456789")
 	var nivel := db - 4.0
 	if not clips.is_empty(): nivel = float(MIX_DB.get(categoria, -12.0)) + clampf(db * .35,-8.0,3.0)
-	var pitch := randf_range(.97,1.03) if chave in ["tiro","seco","tira"] else randf_range(.93,1.06)
+	var pitch := 1.0 if chave in ["tiro","seco","tira","capsula","geme0","geme1","ataca0","ataca1","ferido0","ferido1"] else randf_range(.98,1.02)
 	if pos != Vector3.INF:
 		var p: AudioStreamPlayer3D = null
 		for f in audio_espacial:
@@ -293,7 +293,7 @@ func soca() -> void:
 
 func chuta() -> void:
 	if h.morto > 0 or h.rec > 0 or h.soco > 0: return
-	h.soco=CHUTE; h.chutando=true; h.bateu=false; h.pede=false
+	h.soco=CHUTE; h.chutando=true; h.bateu=false; h.pede=false; h.chute_raiz=Vector2.ZERO
 	h.v=Vector2.ZERO; h.mirar=false; toca("golpe",0); vira_para_ameaca(1.55)
 func fere(z: Dictionary, quanto: float, onde: Vector3, forca: float, parte := Gente.PEITO) -> void:
 	var d: Vector2 = (z.p - h.p).normalized(); var d3 := Vector3(d.x, .12, d.y); var testa := parte == Gente.CABECA; z.vida -= quanto; z.dor = .55; z.bote = 0; z.empurra = d * minf(forca,6.8) * 1.7
@@ -346,21 +346,33 @@ func _physics_process(dt: float) -> void:
 			var chute_frontal: bool=h.chutando
 			var duracao := CHUTE if chute_frontal else SOCO
 			h.soco=maxf(0,h.soco-dt); var u: float=1-h.soco/duracao
-			if chute_frontal: F.chuta(u)
+			if chute_frontal:
+				var r := F.chuta(u)
+				var dr: Vector2 = r-h.get("chute_raiz",Vector2.ZERO)
+				h.chute_raiz=r
+				h.p = anda_corpo(h.p,Vector2(olha.y*dr.x+olha.x*dr.y,-olha.x*dr.x+olha.y*dr.y),RAIO_HOMEM)
 			else: F.soco(u,h.golpe)
 			if not chute_frontal and u>.15 and u<.43: h.p=anda_corpo(h.p,olha*2.55*dt,RAIO_HOMEM)
 			var atingido := alvo_soco(olha,1.26 if chute_frontal else 1.13)
 			if not atingido.is_empty():
 				var centro: Vector2=atingido.p
-				if chute_frontal: F.contato_chute=Vector3(centro.x,.90,centro.y)
-				else: F.contato_soco=Vector3(centro.x,1.32,centro.y)
-			if u>.42 and not h.bateu:
+				if not chute_frontal: F.contato_soco=Vector3(centro.x,1.32,centro.y)
+			var contato_real := false
+			if chute_frontal and not atingido.is_empty() and u>.20 and u<.53:
+				var pe := F.ponta_chute()
+				var alvo_local: Vector2 = atingido.p-h.p
+				var lado := Vector2(olha.y,-olha.x)
+				contato_real = pe.y>.25 and alvo_local.dot(olha)<=pe.z+.34 and absf(alvo_local.dot(lado)-pe.x)<.42
+			if (contato_real if chute_frontal else u>.42) and not h.bateu:
 				h.bateu=true
 				if not atingido.is_empty():
 					var e: Vector2=atingido.p-h.p
 					var ponto: Vector2=atingido.p-e.normalized()*.29
 					if chute_frontal:
 						fere(atingido,.65,Vector3(ponto.x,.98,ponto.y),1.0,Gente.PELVE)
+						var alcance_pe := F.ponta_chute().z+.34
+						var separa := maxf(0.0,alcance_pe-e.length())
+						atingido.p=anda_corpo(atingido.p,e.normalized()*separa,RAIO_ZUMBI,atingido)
 						atingido.empurra=e.normalized()*10.5; atingido.dor=1.05; atingido.bote=0.0
 						atingido.v=Vector2.ZERO; atingido.g.tranco(Gente.PEITO,Vector3(e.x,.04,e.y),5.0)
 						atingido.g.assenta(.65); toca("soco",4,Vector3(ponto.x,.98,ponto.y)); impacto(.095,.35,55); F.assenta(.35)
@@ -399,8 +411,8 @@ func zumbi(z: Dictionary, dt: float) -> void:
 	z.voz_ferido = maxf(0.0,z.get("voz_ferido",0.0)-dt)
 	z.geme -= dt
 	if z.geme < 0:
-		z.geme = randf_range(5.0,10.0)
-		if comecou and h.morto <= 0 and z.bote <= 0 and z.dor <= 0 and e.length() < 15.0: voz_zumbi(z,"geme")
+		z.geme = randf_range(7.0,13.0)
+		if comecou and h.morto <= 0 and z.bote <= 0 and z.dor <= 0 and e.length() < 11.0: voz_zumbi(z,"geme")
 	z.empurra *= exp(-(5.0 if z.dor>.6 else 7.0) * dt); z.p = anda_corpo(z.p, z.empurra * dt, RAIO_ZUMBI, z); z.manca = maxf(0, z.manca - dt); var quer := Vector2.ZERO; g.arrasta(z.fase, tempo + z.vel * 40, 0.0, smoothstep(3.4, 1.3, e.length()) if comecou and h.morto <= 0 else 0.0, z.v.length() < .06 and z.dor <= 0 and z.bote <= 0)
 	if z.dor > 0: z.dor -= dt; z.fase -= z.empurra.length() * dt / g.passada("zumbi%d" % g.jeito)
 	elif z.bote > 0:

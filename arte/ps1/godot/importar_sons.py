@@ -36,3 +36,37 @@ with tempfile.TemporaryDirectory() as tmp:
             filtro = {"golpe":"atrim=duration=0.32,afade=t=out:st=0.24:d=0.08","mordida":"atrim=duration=0.72,afade=t=out:st=0.57:d=0.15"}.get(nome, "anull")
             subprocess.run(["ffmpeg","-v","error","-y","-i",str(src),"-af",filtro,"-ac","1","-ar","44100","-c:a","libvorbis","-q:a","5",str(OUT/f"{nome}_{i}.ogg")],check=True)
 print("Importados",len(list(OUT.glob("*.ogg"))),"sons licenciados para o jogo.")
+
+# Segunda seleção: os eventos de ambiente e de armas da versão 2 são extraídos
+# dos WAV originais do pacote Zombie Apocalypse, sem mudança de pitch.
+W = {}
+for arg in sys.argv[1:]:
+    with zipfile.ZipFile(arg) as z:
+        for n in z.namelist():
+            if "/WAV/" in n and n.endswith(".wav"):
+                W[pathlib.PurePosixPath(n).stem] = z.read(n)
+
+choices={
+ 'tiro_0':('revolver_shot',0,None),
+ 'capsula_0':('shell_casings',0,.22),
+ 'capsula_1':('shell_casings',.26,.49),
+ 'passo0_0':('step_debris',0,.44),
+ 'passo1_0':('step_debris',.49,1.00),
+ 'passo2_0':('step_debris',1.03,1.53),
+ 'geme0_0':('zombie_moan_low',0,None),
+ 'geme1_0':('zombie_growl',0,None),
+ 'ataca0_0':('zombie_snarl',0,None),
+ 'ataca1_0':('zombie_growl',0,None),
+ 'ferido0_0':('zombie_hurt',0,None),
+ 'ferido1_0':('zombie_hurt',0,None),
+}
+out=OUT
+for key in ('tiro','capsula','passo0','passo1','passo2','geme0','geme1','ataca0','ataca1','ferido0','ferido1'):
+ for f in out.glob(key+'_*.ogg'): f.unlink()
+with tempfile.TemporaryDirectory() as tmp:
+    for target,(name,st,end) in choices.items():
+     source=pathlib.Path(tmp)/'original.wav'; source.write_bytes(W[name]); args=['ffmpeg','-v','error','-y','-i',str(source)]
+     flt='pan=mono|c0=0.5*c0+0.5*c1'
+     if end is not None:
+      dur=end-st;flt+=f',atrim=start={st}:end={end},asetpts=PTS-STARTPTS,afade=t=in:d=0.003,afade=t=out:st={dur-.035}:d=0.035'
+     subprocess.run(args+['-af',flt,'-ar','44100','-c:a','libvorbis','-q:a','6',str(out/(target+'.ogg'))],check=True)

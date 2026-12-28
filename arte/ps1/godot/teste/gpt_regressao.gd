@@ -76,13 +76,22 @@ func executa() -> void:
 	verifica(h.chutando and h.soco==Mundo.CHUTE,"chute frontal inicia")
 	var maior := 0.0
 	var esticou := 0.0
+	var separacao_chute := 10.0
+	var ossos_chute := true
 	for i in 90:
 		m._physics_process(1.0/60.0)
 		maior=maxf(maior,h.p.distance_to(z.p))
 		esticou=maxf(esticou,F.gpos[Gente.PE_D].z)
+		separacao_chute=minf(separacao_chute,h.p.distance_to(z.p))
+		if F.nome=="chuta":
+			for k in range(1,17):
+				var pai:int=Gente.PAI[k]
+				if absf(F.gpos[k].distance_to(F.gpos[pai])-F.lugar[k].distance_to(F.lugar[pai]))>.001: ossos_chute=false
 	verifica(maior>=1.65,"chute afasta o zumbi (distância máxima %.2f m)"%maior)
 	verifica(z.vida<4.0,"chute acerta o zumbi")
 	verifica(esticou>.35,"perna estende à frente (%.2f m)"%esticou)
+	verifica(ossos_chute,"captura CMU mantém todos os comprimentos dos ossos")
+	verifica(separacao_chute>=.644,"chute não atravessa o corpo (%.3f m)"%separacao_chute)
 	# Mordida: aproximação limitada, contato da cabeça e do tronco, dano único.
 	m.comecou=true; h.p=Vector2(0,3); h.dor=0.0; h.vida=4; h.morto=0.0; h.empurra=Vector2.ZERO
 	z.p=Vector2(0,3.90); z.giro=PI; z.v=Vector2.ZERO; z.bote=Mundo.MORDIDA; z.dor=0.0; z.empurra=Vector2.ZERO; z.vida=4.0

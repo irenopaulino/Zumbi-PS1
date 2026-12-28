@@ -18,14 +18,12 @@ var fase_peso := 0.0
 var contato_soco := Vector3.INF
 var braco_soco := 0
 var fase_soco := -1.0
-var fase_chute := -1.0
-var contato_chute := Vector3.INF
 var contato_mordida := Vector3.INF
 var fase_mordida := -1.0
 func passada(n: String) -> float: return abre(mov)[n].passo                              # metros por ciclo (dois passos)
 static func v3(a: Array, k := 0) -> Vector3: return Vector3(a[k], a[k + 1], a[k + 2])
 func giros(n: String) -> Array:
-	var c: Dictionary = abre(mov)[n]
+	var c: Dictionary = abre("chute_cmu" if n == "chuta" else mov)[n]
 	if not c.has("g"): var a: Array = c.q; var g := []; for k in range(0, a.size(), 4): g.append(Quaternion(a[k], a[k + 1], a[k + 2], a[k + 3]).normalized()); c.g = g
 	return c.g
 static func eixos(z: Vector3, cima: Vector3) -> Basis: z = z.normalized(); var x := cima.cross(z).normalized(); return Basis(x, z.cross(x), z)
@@ -268,7 +266,7 @@ func pistola(o: Vector3) -> void:
 # ---------- pose
 func toca(n: String, f: float, laco := true) -> void:                       # f = de 0 a 1 no movimento
 	pede = n
-	var c: Dictionary = abre(mov)[n]; var g := giros(n); var t: int = c.n; var x := fposmod(f, 1) * t if laco else clampf(f, 0, 1) * (t - 1); var a := int(x) % t; var b := (a + 1) % t if laco else mini(a + 1, t - 1); var u := x - int(x)
+	var c: Dictionary = abre("chute_cmu" if n == "chuta" else mov)[n]; var g := giros(n); var t: int = c.n; var x := fposmod(f, 1) * t if laco else clampf(f, 0, 1) * (t - 1); var a := int(x) % t; var b := (a + 1) % t if laco else mini(a + 1, t - 1); var u := x - int(x)
 	for k in 17: fixo[k] = (g[a * 17 + k] as Quaternion).slerp(g[b * 17 + k], u)
 	alto = lerpf(c.y[a], c.y[b], u); solto = Vector2(lerpf(c.xz[a * 2], c.xz[b * 2], u), lerpf(c.xz[a * 2 + 1], c.xz[b * 2 + 1], u))
 	if mov != "movimento" and n != "cai": soma(CABECA, -13)                       # o outro homem tem o pescoço caído para a frente
@@ -345,15 +343,15 @@ func limita_soco() -> void:
 		if polo.length_squared() < .02: polo = Vector3(braco_soco*.8,-.6,0)
 		braco(braco_soco, mao.lerp(alvo,estende), polo, gira_de(o+2), 1.0)
 
-# Chute frontal: joelho primeiro, extensão veloz e retorno ao apoio.
-func chuta(u: float) -> void:
-	toca("parado", .18)
-	pede = "chuta"; fase_chute = u; solto = Vector2.ZERO
-	var a := smoothstep(.02,.23,u)*(1.0-smoothstep(.63,.97,u))
-	var e := smoothstep(.22,.43,u)*(1.0-smoothstep(.48,.68,u))
-	alto = lugar[0].y - .055*a
-	soma(PELVE,-12*e,0,-4*a); soma(BARRIGA,-10*e,0,3*a); soma(PEITO,-9*e,0,4*a)
-	soma(CABECA,19*e); soma(BRACO_D,-12*a,0,14*a); soma(BRACO_E,14*a,0,-17*a)
+# Chute frontal real: CMU 135_04, 120 Hz, retarget para os 17 ossos.
+# O movimento horizontal é tratado pelo controlador com colisão.
+func chuta(u: float) -> Vector2:
+	toca("chuta",u,false)
+	var deslocamento := solto
+	solto = Vector2.ZERO
+	return deslocamento
+func ponta_chute() -> Vector3:
+	return onde(PE_D)-raiz+Vector3(lugar[0].x,alto,lugar[0].z)+gira_de(PE_D)*Vector3(0,-.035,.14)
 
 func perna(l: int, t: Vector3, polo: Vector3, pe: Quaternion, k := 1.0) -> void:
 	var o := COXA_D if l < 0 else COXA_E
@@ -371,23 +369,6 @@ func perna(l: int, t: Vector3, polo: Vector3, pe: Quaternion, k := 1.0) -> void:
 	poe(o,Quaternion((F.call(e,n)*F.call(a,n0).inverse()).orthonormalized()),k)
 	poe(o+1,Quaternion((F.call(f,n)*F.call(b,n0).inverse()).orthonormalized()),k)
 	poe(o+2,pe,k)
-
-func aplica_chute() -> void:
-	if fase_chute < 0: return
-	var u := fase_chute; fase_chute = -1
-	var sobe := smoothstep(.02,.23,u)*(1.0-smoothstep(.70,1.0,u))
-	var estende := smoothstep(.23,.43,u)*(1.0-smoothstep(.48,.69,u))
-	var base_pe: Vector3 = lugar[PE_D]
-	var pe := base_pe.lerp(Vector3(-.12,.52,.19),sobe)
-	var fim := Vector3(-.095,.90,.78)
-	if contato_chute != Vector3.INF:
-		var c := global_transform.affine_inverse()*contato_chute
-		var dir := Vector2(c.x,c.z).normalized()
-		fim = Vector3(c.x-dir.x*.40,.90,c.z-dir.y*.40)
-	contato_chute = Vector3.INF
-	pe = pe.lerp(fim,estende)
-	perna(1,Vector3(lugar[PE_E].x,.073,lugar[PE_E].z),Vector3(0,0,1),Quaternion.IDENTITY,1.0)
-	perna(-1,pe,Vector3(0,0,1),Quaternion.from_euler(Vector3(-.75*estende,0,0)),sobe)
 
 # Mordida: antecipa a cabeça, projeta o tronco e recolhe. Nenhum avanço por dentro.
 func morde(u: float, t: float, contato: Vector3) -> void:
@@ -534,7 +515,7 @@ func morre(d: Vector3, f: float, osso := PEITO) -> void:
 	morte_forca = clampf(f,0.9,3.4)
 	morte_tempo = 1.05 if variante_zumbi>=0 else 1.28
 	morte_lado = -1.0 if morte_dir.x<0 else 1.0
-	fase_soco=-1; fase_chute=-1; fase_mordida=-1; contato_soco=Vector3.INF; contato_chute=Vector3.INF; contato_mordida=Vector3.INF
+	fase_soco=-1; fase_mordida=-1; contato_soco=Vector3.INF; contato_mordida=Vector3.INF
 func cede(dt: float) -> void:
 	if solta>=morte_tempo: return
 	solta = minf(morte_tempo,solta+dt)
@@ -606,8 +587,14 @@ func aplica(dt: float) -> void:
 		if k > 0:
 			for o in 17: fixo[o] = (fixo[o] * Quaternion.IDENTITY.slerp(sobra[o], k)).normalized()
 		raiz += p_sobra * k; firme = lerpf(firme, .25 if mira.size() and mira[2] > .5 else 1.0, 1 - exp(-10 * dt)); p_agora = raiz
-		var limpo := fixo.duplicate(); corpo_mole(dt); if mira.size(): levanta(mira[0], mira[1], mira[2])
-		limita_soco(); aplica_chute(); limita_mordida()
+		var limpo := fixo.duplicate()
+		if nome != "chuta":
+			corpo_mole(dt); if mira.size(): levanta(mira[0], mira[1], mira[2])
+			limita_soco(); limita_mordida()
+		else:
+			tempo += dt
+			onde_estava = global_position; vel = Vector3.ZERO; acel = Vector3.ZERO; tomba = Vector3.ZERO
+			for o in 11: mola[o] *= exp(-12.0*dt); giro_v[o] *= exp(-12.0*dt)
 		mira = []; for o in 17: q[o] = fixo[o]
 		pose_velha = limpo
 	for o in 17: esq.set_bone_pose_rotation(o, q[o])
