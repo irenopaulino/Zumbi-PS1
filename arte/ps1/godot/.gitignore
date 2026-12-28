@@ -1,0 +1,7 @@
+.godot/
+*.tmp
+web/
+gente/*casual*
+arte/casual*
+gente/*podre*
+arte/podre*

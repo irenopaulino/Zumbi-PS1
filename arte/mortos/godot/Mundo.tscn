@@ -1,0 +1,110 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://codigo/mundo.gd" id="m"]
+[ext_resource type="Resource" path="res://ajustes/perspectiva.tres" id="p"]
+[ext_resource type="Resource" path="res://ajustes/fisica.tres" id="f"]
+[ext_resource type="Resource" path="res://ajustes/clima.tres" id="k"]
+[ext_resource type="Shader" path="res://codigo/escuro.gdshader" id="se"]
+[sub_resource type="ShaderMaterial" id="me"]
+shader = ExtResource("se")
+
+[node name="Mundo" type="Node2D"]
+script = ExtResource("m")
+persp = ExtResource("p")
+fisica = ExtResource("f")
+clima = ExtResource("k")
+
+[node name="Cenario" type="Sprite2D" parent="."]
+centered = false
+
+[node name="Moldura" type="Sprite2D" parent="."]
+z_index = 3800
+centered = false
+
+[node name="Pocas" type="Node2D" parent="."]
+z_index = 4
+
+[node name="Coisas" type="Node2D" parent="."]
+
+[node name="Gente" type="Node2D" parent="."]
+
+[node name="Nevoa" type="Node2D" parent="."]
+
+[node name="ArLonge" type="Node2D" parent="."]
+z_index = 2940
+
+[node name="ArPerto" type="Node2D" parent="."]
+z_index = 3340
+
+[node name="Escuro" type="ColorRect" parent="."]
+z_index = 3850
+material = SubResource("me")
+offset_right = 640.0
+offset_bottom = 360.0
+mouse_filter = 2
+
+[node name="Efeitos" type="Node2D" parent="."]
+z_index = 3900
+
+[node name="Sons" type="Node2D" parent="."]
+
+[node name="S0" type="AudioStreamPlayer2D" parent="Sons"]
+max_distance = 4000.0
+attenuation = 0.4
+panning_strength = 2.0
+
+[node name="S1" type="AudioStreamPlayer2D" parent="Sons"]
+max_distance = 4000.0
+attenuation = 0.4
+panning_strength = 2.0
+
+[node name="S2" type="AudioStreamPlayer2D" parent="Sons"]
+max_distance = 4000.0
+attenuation = 0.4
+panning_strength = 2.0
+
+[node name="S3" type="AudioStreamPlayer2D" parent="Sons"]
+max_distance = 4000.0
+attenuation = 0.4
+panning_strength = 2.0
+
+[node name="S4" type="AudioStreamPlayer2D" parent="Sons"]
+max_distance = 4000.0
+attenuation = 0.4
+panning_strength = 2.0
+
+[node name="S5" type="AudioStreamPlayer2D" parent="Sons"]
+max_distance = 4000.0
+attenuation = 0.4
+panning_strength = 2.0
+
+[node name="S6" type="AudioStreamPlayer2D" parent="Sons"]
+max_distance = 4000.0
+attenuation = 0.4
+panning_strength = 2.0
+
+[node name="S7" type="AudioStreamPlayer2D" parent="Sons"]
+max_distance = 4000.0
+attenuation = 0.4
+panning_strength = 2.0
+
+[node name="S8" type="AudioStreamPlayer2D" parent="Sons"]
+max_distance = 4000.0
+attenuation = 0.4
+panning_strength = 2.0
+
+[node name="S9" type="AudioStreamPlayer2D" parent="Sons"]
+max_distance = 4000.0
+attenuation = 0.4
+panning_strength = 2.0
+
+[node name="S10" type="AudioStreamPlayer2D" parent="Sons"]
+max_distance = 4000.0
+attenuation = 0.4
+panning_strength = 2.0
+
+[node name="S11" type="AudioStreamPlayer2D" parent="Sons"]
+max_distance = 4000.0
+attenuation = 0.4
+panning_strength = 2.0
+
