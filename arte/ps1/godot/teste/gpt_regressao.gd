@@ -35,7 +35,7 @@ func executa() -> void:
 			g.arrasta(i / 75.0, i / 60.0, 0, .3)
 			g.aplica(1.0 / 60.0)
 		verifica(g.raiz.is_finite() and g.gpos[Gente.CABECA].is_finite(), "pose válida em dois ciclos")
-	verifica(variantes == [0, 3, 4, 1, 2], "cinco perfis: homem, mulher, idoso e roupas alternativas")
+	verifica(variantes == [0, 4, 1, 2, 0], "quatro perfis sem variante feminina, ciclo de respawn")
 	var p := m.anda_corpo(h.p, Vector2(0, 2.0), Mundo.RAIO_HOMEM)
 	verifica(p.distance_to(z.p) >= .647 and p.y < z.p.y, "avanço rápido sem atravessar zumbi")
 	var q := m.anda_corpo(z.p, Vector2(0, -2.0), Mundo.RAIO_ZUMBI, z)

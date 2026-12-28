@@ -4,13 +4,13 @@ extends Control
 var ponto := 3; var ui := 1.0; var alav := -1; var alav_v := Vector2.ZERO; var fundo_alav := false; var dedo := -1; var fim := -1; var recado := 0.0; var fonte: FontFile = load("res://arte/mortos.ttf")
 func _ready() -> void:
 	fonte.antialiasing = TextServer.FONT_ANTIALIASING_NONE; fonte.hinting = TextServer.HINTING_NONE; fonte.subpixel_positioning = TextServer.SUBPIXEL_POSITIONING_DISABLED
-	mundo.toque = DisplayServer.is_touchscreen_available() and OS.has_feature("mobile") or OS.has_feature("web_android") or OS.has_feature("web_ios"); mundo.morreu.connect(func(n): fim = n); get_viewport().size_changed.connect(tamanho); tamanho(); $Painel.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR; $Painel.draw.connect(desenha)
-func tamanho() -> void: ponto = maxi(1, roundi(minf(size.y, size.x * .75) / 240)); $Tela.stretch_shrink = ponto; ui = maxf(1, minf(size.x, size.y) / 400.0 if mundo.toque else size.y / 720.0); mundo.tamanho((size / ponto).ceil())
+	mundo.toque = DisplayServer.is_touchscreen_available() and OS.has_feature("mobile") or OS.has_feature("web_android") or OS.has_feature("web_ios"); mundo.morreu.connect(func(n): fim = n); get_viewport().size_changed.connect(tamanho); tamanho(); prepara_tela_web(); $Painel.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR; $Painel.draw.connect(desenha)
+func tamanho() -> void: ponto = maxi(1, roundi(minf(size.y, size.x * .75) / 240)); $Tela.stretch_shrink = ponto; ui = maxf(1, minf(size.x, size.y) / 400.0 if mundo.toque else size.y / 720.0); mundo.tamanho((size / ponto).ceil()); sincroniza_tela_web()
 func gi() -> float: return maxf(.8, minf(size.x / 440, size.y / 330))
 var botoes_pressionados := {}
 func area(n: String) -> Rect2:
-	var u := clampf(minf(size.x,size.y)/7.2,44.0,82.0) if mundo.toque else 54*ui
 	var m := 14 * ui
+	var u := minf(clampf(minf(size.x,size.y)/5.9,44.0,100.0), (size.x-2*m)/5.75) if mundo.toque else 54*ui
 	var b := size-Vector2(m+u*.70,m+u*.70)
 	var mapa := {"atira":Vector3(0,0,1.40),"mirar":Vector3(-1.34,0,1.05),"soca":Vector3(0,-1.36,1.13),"chuta":Vector3(-1.27,-1.24,1.13),"recarrega":Vector3(-2.31,-.61,.84)}
 	if mapa.has(n):
@@ -19,15 +19,75 @@ func area(n: String) -> Rect2:
 		return Rect2(b+Vector2(f.x,f.y)*u-d/2,d)
 	match n:
 		"alavanca": return Rect2(m, size.y - m - u * 2.1, u * 2.1, u * 2.1)
-		"cheia": return Rect2(size.x - 44 * ui, 4 * ui, 40 * ui, 40 * ui)
-		"som": return Rect2(size.x - 88 * ui, 4 * ui, 40 * ui, 40 * ui)
+		"cheia":
+			var d := (50.0 if mundo.toque else 40.0) * ui
+			return Rect2(size.x - d - 4 * ui, 4 * ui, d, d)
+		"som":
+			var d := (50.0 if mundo.toque else 40.0) * ui
+			return Rect2(size.x - 2*d - 8 * ui, 4 * ui, d, d)
 		"abre_cheia": return Rect2(size / 2 + Vector2(-130, 34) * gi(), Vector2(260, 54) * gi())
 		"abre_assim": return Rect2(size / 2 + Vector2(-130, 98) * gi(), Vector2(260, 44) * gi())
 	return Rect2()
-func inicio() -> void: mundo.comecou = true
+var tela_web_pronta := false
+var erro_tela_web: JavaScriptObject
+func prepara_tela_web() -> void:
+	if not OS.has_feature("web"): return
+	var janela = JavaScriptBridge.get_interface("window")
+	erro_tela_web = JavaScriptBridge.create_callback(func(_args): recado = 5.0)
+	janela.zumbiErroTela = erro_tela_web
+	tela_web_pronta = JavaScriptBridge.eval("""
+		(() => {
+			const canvas = document.getElementById('canvas') || document.querySelector('canvas');
+			if (!canvas || !window.PointerEvent) return false;
+			const fail = () => window.zumbiErroTela?.();
+			const toggle = () => {
+				try {
+					const active = document.fullscreenElement || document.webkitFullscreenElement;
+					const el = active ? document : document.documentElement;
+					const request = active ? (document.exitFullscreen || document.webkitExitFullscreen) :
+						(el.requestFullscreen || el.webkitRequestFullscreen);
+					if (!request) { fail(); return; }
+					Promise.resolve(request.call(el)).catch(fail);
+				} catch (_) { fail(); }
+			};
+			const rectAt = (e, r) => {
+				const b = canvas.getBoundingClientRect();
+				const x = (e.clientX - b.left) / b.width, y = (e.clientY - b.top) / b.height;
+				return x >= r[0] && x <= r[0]+r[2] && y >= r[1] && y <= r[1]+r[3];
+			};
+			const pending = new Map();
+			canvas.addEventListener('pointerdown', e => {
+				if (e.button !== 0) return;
+				const r = (window.zumbiTelaAreas || []).find(r => rectAt(e, r));
+				if (r) pending.set(e.pointerId, r);
+			}, true);
+			window.addEventListener('pointerup', e => {
+				const r = pending.get(e.pointerId);
+				pending.delete(e.pointerId);
+				if (r && rectAt(e, r)) toggle();
+			}, true);
+			window.addEventListener('pointercancel', e => pending.delete(e.pointerId), true);
+			window.addEventListener('keydown', e => {
+				if (!e.repeat && e.code === 'KeyF') toggle();
+			}, true);
+			return true;
+		})()
+	""") == true
+	sincroniza_tela_web()
+func sincroniza_tela_web() -> void:
+	if not tela_web_pronta or size.x <= 0 or size.y <= 0: return
+	var areas := []
+	var nomes := ["cheia"] if mundo.comecou else ["cheia","abre_cheia"]
+	for nome in nomes:
+		var r := area(nome)
+		areas.append([r.position.x/size.x,r.position.y/size.y,r.size.x/size.x,r.size.y/size.y])
+	JavaScriptBridge.eval("window.zumbiTelaAreas = " + JSON.stringify(areas))
+func inicio() -> void:
+	mundo.comecou = true
+	sincroniza_tela_web()
 func tela_cheia() -> void:
-	if OS.has_feature("web"): var J = JavaScriptBridge.get_interface("window"); if J and not J.telaCheia(): recado = 5.0
-	else: DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN else DisplayServer.WINDOW_MODE_FULLSCREEN)
+	if tela_web_pronta: return # handled by the trusted browser pointerup / keydown event
+	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN else DisplayServer.WINDOW_MODE_FULLSCREEN)
 func _input(e: InputEvent) -> void:
 	if e is InputEventKey and e.pressed and not e.echo:
 		if e.keycode == KEY_F: tela_cheia(); return
@@ -107,28 +167,29 @@ func botao_acao(n:String,h:Dictionary)->void:
 	var ativo:bool=botoes_pressionados.values().has(n) or (n=="mirar" and h.mirar)
 	var disp:bool=(n!="atira" or h.mirar) and (n!="recarrega" or h.tiros < Mundo.PENTE) and h.morto<=0
 	var principal:=n=="atira"
-	var base:=Color("5c2628",.96) if ativo else Color("212126",.90)
-	var borda:=Color("ecc0a3",.98) if ativo else Color("a69d8c",.88 if disp else .50)
-	var cor:=Color("f3ecd9",1.0 if disp else .58)
-	if principal: base=Color("7c3436",.95) if h.mirar else Color("482729",.88)
+	var base:=Color("5c2628",.55) if ativo else Color("212126",.29)
+	var borda:=Color("ecc0a3",.88) if ativo else Color("a69d8c",.62 if disp else .38)
+	var cor:=Color("f3ecd9",.83 if disp else .45)
+	if principal: base=Color("7c3436",.48 if ativo else .36) if h.mirar else Color("482729",.27)
 	# layered rim, a clear pressed state and a high-contrast glyph at real size
-	p.draw_circle(c+Vector2(0,2.5),r,Color("09090a",.76),true,-1,true)
-	p.draw_circle(c,r-1,Color("131419",.94),true,-1,true)
-	p.draw_circle(c,r-4,base,true,-1,true)
+	p.draw_circle(c,r-1,base,true,-1,true)
 	p.draw_arc(c,r-2.5,0,TAU,64,borda,2.4 if ativo else 1.8,true)
 	p.draw_arc(c,r-5.5,PI*1.05,PI*1.93,30,Color("ffffff",.23 if disp else .10),1.6,true)
-	p.draw_arc(c,r-5.5,PI*.10,PI*.94,30,Color("090909",.50),1.8,true)
+	p.draw_arc(c,r-5.5,PI*.10,PI*.94,30,Color("090909",.25),1.8,true)
 	var d:=Vector2.ONE*r*(1.25 if principal else 1.21)
 	var icone:Texture2D=ICONES[n]
-	p.draw_texture_rect(icone,Rect2(c-d/2+Vector2(0,1.2),d),false,Color("09090a",.68))
+	p.draw_texture_rect(icone,Rect2(c-d/2+Vector2(0,1.2),d),false,Color("09090a",.30))
 	p.draw_texture_rect(icone,Rect2(c-d/2,d),false,cor)
 	if n=="recarrega" and h.rec>0:
 		p.draw_arc(c,r-3,-PI*.5,-PI*.5+TAU*(1-h.rec/Mundo.RECARGA),48,Color("d3b48a"),3.0,true)
 func desenha() -> void:
-	var P := $Painel; var k := float(ponto); var h: Dictionary = mundo.h; var z := 2.2 * ui; var c := area("som").get_center()
-	P.draw_colored_polygon(PackedVector2Array([c + Vector2(-5, -2) * z, c + Vector2(-2, -2) * z, c + Vector2(1, -5) * z, c + Vector2(1, 5) * z, c + Vector2(-2, 2) * z, c + Vector2(-5, 2) * z]), Color("17141f"))
-	if not mundo.mudo: P.draw_rect(Rect2(c + Vector2(2.5, -1.5) * z, Vector2(1, 3) * z), Color("17141f")); P.draw_rect(Rect2(c + Vector2(4.5, -3.5) * z, Vector2(1, 7) * z), Color("17141f"))
-	c = area("cheia").get_center(); for a in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]: var o: Vector2 = c + a * 4.5 * z; P.draw_rect(Rect2(o - Vector2(.5 + maxf(0, a.x) * 2, .5) * z, Vector2(3, 1) * z), Color("17141f")); P.draw_rect(Rect2(o - Vector2(.5, .5 + maxf(0, a.y) * 2) * z, Vector2(1, 3) * z), Color("17141f"))
+	var P := $Painel; var k := float(ponto); var h: Dictionary = mundo.h; var z := (2.6 if mundo.toque else 2.2) * ui; var c := area("som").get_center()
+	for nome in ["som","cheia"]:
+		var r := area(nome)
+		P.draw_circle(r.get_center(),r.size.x*.48,Color("17141f",.29),true,-1,true)
+	P.draw_colored_polygon(PackedVector2Array([c + Vector2(-5, -2) * z, c + Vector2(-2, -2) * z, c + Vector2(1, -5) * z, c + Vector2(1, 5) * z, c + Vector2(-2, 2) * z, c + Vector2(-5, 2) * z]), Color("f3ecd9",.83))
+	if not mundo.mudo: P.draw_rect(Rect2(c + Vector2(2.5, -1.5) * z, Vector2(1, 3) * z), Color("f3ecd9",.83)); P.draw_rect(Rect2(c + Vector2(4.5, -3.5) * z, Vector2(1, 7) * z), Color("f3ecd9",.83))
+	c = area("cheia").get_center(); for a in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]: var o: Vector2 = c + a * 4.5 * z; P.draw_rect(Rect2(o - Vector2(.5 + maxf(0, a.x) * 2, .5) * z, Vector2(3, 1) * z), Color("f3ecd9",.83)); P.draw_rect(Rect2(o - Vector2(.5, .5 + maxf(0, a.y) * 2) * z, Vector2(1, 3) * z), Color("f3ecd9",.83))
 	if not mundo.comecou:
 		P.draw_rect(Rect2(Vector2.ZERO, size), Color("17141f", .72)); escreve("A Cabana na Mata", -118, 32, "d3dcc0"); escreve("Teste em PS1", -84, 16, "d3b48a")
 		var L := ["Alavanca: andar    Até o fim: correr", "Mirar: anda devagar    Soltar: corre"] if mundo.toque else ["WASD: andar    Shift: correr    E: socar    C: chutar", "Botão direito: mirar e soltar    Clique: atirar"]
@@ -140,14 +201,14 @@ func desenha() -> void:
 	for i in 12: P.draw_rect(Rect2((8 + i * 4) * k, 18 * k, 4 * k, 9 * k), Color("17141f")); P.draw_rect(Rect2((9 + i * 4) * k, 19 * k, 2 * k, 7 * k), Color("d3b48a" if i < cheio else "333a3c"))
 	if mundo.toque and fim < 0:
 		var q := area("alavanca"); var centro := q.get_center(); var raio := q.size.x*.5
-		P.draw_circle(centro,raio,Color("17141f",.52),true,-1,true)
+		P.draw_circle(centro,raio,Color("17141f",.29),true,-1,true)
 		P.draw_arc(centro,raio-2,0,TAU,56,Color("b0ada0",.60),1.5,true)
 		P.draw_arc(centro,raio*.69,0,TAU,40,Color("b0ada0",.23),1.0,true)
 		for v in [Vector2.UP,Vector2.DOWN,Vector2.LEFT,Vector2.RIGHT]:
 			P.draw_line(centro+v*raio*.82,centro+v*raio*.95,Color("cec8b5",.60),2.0,true)
 		var manopla := centro+alav_v*raio*.59
-		P.draw_circle(manopla,raio*.32,Color("17141f",.87),true,-1,true)
-		P.draw_circle(manopla,raio*.28,Color("934a4c" if fundo_alav else "9b9a8b",.90),true,-1,true)
+		P.draw_circle(manopla,raio*.32,Color("17141f",.38),true,-1,true)
+		P.draw_circle(manopla,raio*.28,Color("934a4c" if fundo_alav else "9b9a8b",.58),true,-1,true)
 		for n in ["chuta","soca","mirar","recarrega","atira"]:
 			botao_acao(n,h)
 
