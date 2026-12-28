@@ -1,0 +1,86 @@
+shader_type spatial;
+render_mode unshaded, cull_disabled;
+// Gente: igual ao cenario, mas a textura nao entorta e encolhe limpa de longe.
+uniform sampler2D tex : source_color, filter_nearest_mipmap, repeat_disable;
+uniform vec2 grade = vec2(426., 240.);
+uniform float torta = 0.;
+uniform vec3 neblina : source_color = vec3(.64, .70, .62);
+uniform vec2 alcance = vec2(8., 34.);
+uniform float apaga = 0.;
+uniform int variante = 0;
+uniform vec4 clarao = vec4(0.);      // onde a arma acabou de brilhar, e quanto
+varying vec3 v_uv; varying vec3 v_luz; varying float v_nev; varying vec3 corpo_local; varying float peca;
+void vertex() {
+	vec4 v = MODELVIEW_MATRIX * vec4(VERTEX, 1.); vec4 p = PROJECTION_MATRIX * v;
+	p.xy = p.w > .05 ? floor(p.xy / p.w * grade * 4. + .5) / (grade * 4.) * p.w : p.xy; POSITION = p;
+	vec3 n = normalize((MODEL_MATRIX * vec4(NORMAL, 0.)).xyz);
+	corpo_local = vec3(COLOR.r * 1.3 - .65, COLOR.g * 1.85, COLOR.b * .65 - .2);
+	peca = COLOR.a * 8.;
+	v_luz = mix(vec3(.62, .66, .70), vec3(1.10, 1.08, 1.02), clamp(dot(n, normalize(vec3(.35, .85, .45))) * .6 + .4, 0., 1.));
+	vec3 m = (MODEL_MATRIX * vec4(VERTEX, 1.)).xyz - clarao.xyz; v_luz += vec3(.62, .42, .20) * clarao.w * (.45 + .55 * max(dot(n, -normalize(m + vec3(.001))), 0.)) / (1. + dot(m, m) * .55);
+	v_nev = clamp((length(v.xyz) - alcance.x) / (alcance.y - alcance.x), 0., 1.) * .96;
+	float w = mix(1., max(p.w, .05), torta); v_uv = vec3(UV * w, w);
+}
+float ruido(vec3 p) {
+	return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453);
+}
+float mancha(vec3 p, vec3 centro, vec3 raio) {
+	return 1. - smoothstep(.68, 1., length((p - centro) / raio));
+}
+void fragment() {
+	vec4 c = texture(tex, v_uv.xy / v_uv.z);
+	if (c.a < .5) discard;
+	vec3 p = floor(corpo_local * 105. + .5) / 105.;
+	float id = floor(peca + .5);
+	float seed = float(variante) * 17.;
+	float gran = ruido(floor(p * 40.) + vec3(seed));
+	float macula = sin(p.x * 27. + p.y * 21. + seed) + sin(p.z * 43. - p.y * 34. - seed);
+	vec3 cor = c.rgb;
+	bool camisa = id == 5.;
+	bool calca = id == 6.;
+	bool manga = id == 7. && ((variante == 1 && abs(p.x) < .46) || (variante == 2 && abs(p.x) < .36));
+	if (camisa || calca || manga) {
+		float lum = dot(cor, vec3(.299, .587, .114));
+		float sangue = smoothstep(.018, .085, cor.r - cor.g);
+		vec3 tecido = variante == 0 ? vec3(.81, .92, .69) : variante == 1 ? vec3(.57, .8, 1.04) : vec3(1.2, .72, .58);
+		if (calca) tecido = variante == 0 ? vec3(.84, .90, 1.04) : variante == 1 ? vec3(.86, .8, .65) : vec3(.67, .8, .69);
+		if (manga) { lum *= .65; sangue = 0.; }
+		vec3 pano = mix(cor * tecido, lum * tecido, manga ? .94 : .46);
+		// A camisa xadrez tem faixas cruzadas; a de trabalho, costuras e bolso.
+		if (variante == 1 && !calca) {
+			float f1 = step(.74, fract((p.x + p.z * .5) * 15.));
+			float f2 = step(.75, fract(p.y * 16.));
+			pano *= 1. - .25 * max(f1, f2) - .11 * min(f1, f2);
+		}
+		if (variante == 2 && camisa) {
+			float bolso = step(.065, p.x) * step(p.x, .135) * step(1.25, p.y) * step(p.y, 1.355) * step(.07, p.z);
+			pano *= 1. - .23 * bolso;
+			if (abs(p.x) < .009 && p.z > .07) pano *= .65;
+		}
+		float lama = smoothstep(.38, 1.35, macula + gran * .45) * (calca ? .55 : .33);
+		pano = mix(pano, pano * vec3(.56,.48,.38), lama);
+		// Remendos/abrasões agrupadas, presos às coordenadas de repouso.
+		float desgaste = mancha(p, vec3(variante == 1 ? -.15 : .16, calca ? .57 : 1.25, .11), vec3(.085, .12, .095));
+		float fibra = step(.36, gran) * smoothstep(.38, .74, desgaste);
+		pano = mix(pano, pano * 1.36, fibra * .48);
+		pano = mix(pano, cor * vec3(.75,.63,.58), sangue * .65);
+		cor = pano;
+	} else if (id == 1. || id == 3. || id == 7.) {
+		vec3 pele = variante == 0 ? vec3(.86,.93,.79) : variante == 1 ? vec3(.96,.83,.88) : vec3(.76,.85,1.02);
+		cor *= pele;
+		float palidez = smoothstep(.7, 1.65, macula + gran * .2);
+		cor = mix(cor, cor * vec3(.82,.75,.72), palidez * .33);
+		if (id == 1. && p.z > .085) {
+			float olhos = mancha(vec3(abs(p.x),p.y,p.z), vec3(.031,1.67,.125),vec3(.028,.019,.052));
+			float brilho_olho = mancha(vec3(abs(p.x),p.y,p.z),vec3(.029,1.671,.139),vec3(.009,.007,.016));
+			cor = mix(cor, cor * vec3(.42,.37,.43), olhos * .64);
+			cor = mix(cor, vec3(.47,.49,.41), brilho_olho * .68);
+			float lado = variante == 1 ? -1. : 1.;
+			float lesao = mancha(p, vec3(lado * .054,1.62,.13),vec3(.03,.045,.055));
+			cor = mix(cor, vec3(.105,.048,.047), lesao * (.48 + .22 * gran));
+			float boca = mancha(p,vec3(.006 * lado,1.585,.145),vec3(.027,.01,.035));
+			cor = mix(cor,cor * vec3(.51,.31,.34), boca * .67);
+		}
+	}
+	ALBEDO = mix(cor * v_luz, neblina, v_nev) + vec3(apaga, 0., 0.);
+}

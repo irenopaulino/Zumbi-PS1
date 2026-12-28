@@ -12,6 +12,11 @@ static func abre(n: String) -> Dictionary:
 	if not guardado.has(n): guardado[n] = JSON.parse_string(FileAccess.get_file_as_string("res://gente/%s.json" % n))
 	return guardado[n]
 var mov := "movimento"
+var variante_zumbi := -1
+var lado_manca := 1.0
+var fase_peso := 0.0
+var contato_soco := Vector3.INF
+var braco_soco := 0
 func passada(n: String) -> float: return abre(mov)[n].passo                              # metros por ciclo (dois passos)
 static func v3(a: Array, k := 0) -> Vector3: return Vector3(a[k], a[k + 1], a[k + 2])
 func giros(n: String) -> Array:
@@ -20,22 +25,85 @@ func giros(n: String) -> Array:
 	return c.g
 static func eixos(z: Vector3, cima: Vector3) -> Basis: z = z.normalized(); var x := cima.cross(z).normalized(); return Basis(x, z.cross(x), z)
 
-func monta(tex: Texture2D, _magro := 1.0, com_arma := true, quem := "homem") -> void:
-	var D := abre(quem); if quem not in ["homem", "zumbi"]: mov += "_" + quem
+func monta(tex: Texture2D, _magro := 1.0, com_arma := true, quem := "homem", variante := -1) -> void:
+	var D := abre(quem); variante_zumbi = variante if quem == "zumbi" else -1
+	lado_manca = -1.0 if variante_zumbi == 1 else 1.0
+	if variante_zumbi >= 0: jeito = variante_zumbi % 3
+	if quem not in ["homem", "zumbi"]: mov += "_" + quem
 	add_child(esq); for k in 17: lugar.append(v3(D.juntas[k])); esq.add_bone(str(k)); if PAI[k] >= 0: esq.set_bone_parent(k, PAI[k])
 	for k in 17: var t := Transform3D(Basis.IDENTITY, lugar[k] - (lugar[PAI[k]] if PAI[k] >= 0 else Vector3.ZERO)); esq.set_bone_rest(k, t); esq.set_bone_pose_position(k, t.origin); q.append(Quaternion.IDENTITY); fixo.append(Quaternion.IDENTITY)
 	sobra = q.duplicate(); raiz = lugar[0]; for k in 17: mola.append(Vector3.ZERO); giro_v.append(Vector3.ZERO); ggiro.append(Quaternion.IDENTITY); gpos.append(lugar[k])
 	for t in D.pano:
 		var a := v3(t.a); var b := v3(t.p); var o := esq.get_bone_count(); esq.add_bone("pano%d" % o); esq.set_bone_parent(o, int(t.pai)); esq.set_bone_rest(o, Transform3D(Basis.IDENTITY, a - lugar[int(t.pai)])); esq.set_bone_pose_position(o, a - lugar[int(t.pai)]); pano.append({o = o, pai = int(t.pai), a = a - lugar[int(t.pai)], d = b - a, l = (b - a).length(), tipo = int(t.tipo), p = Vector3.INF, v = Vector3.ZERO})
 	if com_arma: ferro = esq.get_bone_count(); esq.add_bone("ferrolho"); esq.set_bone_parent(ferro, MAO_D); esq.set_bone_rest(ferro, Transform3D.IDENTITY)
-	if not D.has("malha"): D.malha = malha(D)
-	corpo.mesh = D.malha; mat = Mundo.material(tex, "gente"); corpo.material_override = mat; corpo.extra_cull_margin = 2; esq.add_child(corpo); corpo.skin = esq.create_skin_from_rest_transforms(); corpo.skeleton = NodePath("..")
+	var chave := "malha_%d" % variante_zumbi
+	if not D.has(chave): D[chave] = malha(D, variante_zumbi, com_arma)
+	corpo.mesh = D[chave]; mat = Mundo.material(tex, "zumbi" if variante_zumbi >= 0 else "gente"); if variante_zumbi >= 0: mat.set_shader_parameter("variante", variante_zumbi)
+	corpo.material_override = mat; corpo.extra_cull_margin = 2; esq.add_child(corpo); corpo.skin = esq.create_skin_from_rest_transforms(); corpo.skeleton = NodePath("..")
 	punho = eixos(v3(D.arma[1]), v3(D.arma[2])); esquerda = eixos(v3(D.esquerda[0]), v3(D.esquerda[1])); cano = v3(D.arma[0]) + punho * Vector3(0, .052, .175)
 	if com_arma: pistola(v3(D.arma[0]))
-static func malha(D: Dictionary) -> ArrayMesh:
-	var a := []; a.resize(Mesh.ARRAY_MAX); var n: int = D.v.size() / 3; var V := PackedVector3Array(); var N := PackedVector3Array(); var U := PackedVector2Array(); var C := PackedColorArray(); C.resize(n); C.fill(Color.WHITE)
-	for k in n: V.append(v3(D.v, k * 3)); N.append(v3(D.n, k * 3)); U.append(Vector2(D.uv[k * 2], D.uv[k * 2 + 1]))
-	a[Mesh.ARRAY_VERTEX] = V; a[Mesh.ARRAY_NORMAL] = N; a[Mesh.ARRAY_TEX_UV] = U; a[Mesh.ARRAY_COLOR] = C; a[Mesh.ARRAY_BONES] = PackedInt32Array(D.b); a[Mesh.ARRAY_WEIGHTS] = PackedFloat32Array(D.w); a[Mesh.ARRAY_INDEX] = PackedInt32Array(D.i)
+# A malha original é mantida: os perfis conservam o esqueleto, as UVs e a topologia.
+static func parte_zumbi(k: int) -> int:
+	var t := k / 3
+	if t < 560: return 1 # rosto
+	if t < 919: return 2 # cabelo
+	if t < 1087: return 3 # mãos
+	if t < 1267: return 4 # botas
+	if t < 1596: return 5 # camisa
+	if t < 2015: return 6 # calça
+	return 7 # braços expostos
+
+static func forma_zumbi(p: Vector3, tipo: int, variante: int) -> Vector3:
+	var q := p
+	# Volume corporal diferente, com transição nas articulações e na cintura.
+	var peito := smoothstep(1.12, 1.30, p.y) * (1.0 - smoothstep(1.43, 1.53, p.y))
+	var tronco := 1.0 - smoothstep(.16, .32, absf(p.x))
+	if tipo == 5 or tipo == 6:
+		var largura := [-.055, .085, -.035][variante] as float
+		q.x *= 1.0 + largura * peito * tronco
+		q.z += (p.z - .025) * largura * peito * 1.4 * tronco
+	if tipo == 1:
+		var face := smoothstep(.055, .11, p.z)
+		var bochecha := exp(-pow((absf(p.x) - .057) / .027, 2.0) - pow((p.y - 1.636) / .043, 2.0)) * face
+		q.x -= signf(p.x) * bochecha * [.007, .005, .010][variante]
+		q.z -= bochecha * [.007, .004, .012][variante]
+		var queixo := exp(-pow((p.y - 1.566) / .026, 2.0)) * face
+		q.y -= queixo * [.004, .002, .006][variante]
+		q.x += queixo * [.003, -.005, .004][variante]
+	if tipo == 7 and variante != 0:
+		# Volume discreto das mangas; a máscara some antes do punho.
+		var manga := 1.0 - smoothstep(.44 if variante == 1 else .32, .49 if variante == 1 else .38, absf(p.x))
+		q.z += (p.z - .06) * .055 * manga
+	return q
+
+static func malha(D: Dictionary, variante := -1, heroi := false) -> ArrayMesh:
+	var a := []; a.resize(Mesh.ARRAY_MAX); var n: int = D.v.size() / 3
+	var V := PackedVector3Array(); var N := PackedVector3Array(); var U := PackedVector2Array(); var C := PackedColorArray(); C.resize(n); C.fill(Color.WHITE)
+	var B := PackedInt32Array(D.b); var W := PackedFloat32Array(D.w)
+	for k in n:
+		var pos := v3(D.v, k * 3); var normal := v3(D.n, k * 3)
+		if variante >= 0:
+			var tipo := parte_zumbi(k)
+			# Cor codifica posição de repouso e peça para o material de tecido/pele.
+			C[k] = Color((pos.x + .65) / 1.3, pos.y / 1.85, (pos.z + .2) / .65, tipo / 8.0)
+			pos = forma_zumbi(pos, tipo, variante)
+		elif heroi and absf(pos.x) < .29 and pos.y > .82 and pos.y < 1.16:
+			# Cintura comum a calça, camisa e casaco: mistura contínua pelve/abdômen.
+			var f := smoothstep(.82, .96, pos.y) * (1.0 - smoothstep(1.08, 1.16, pos.y)) * (1.0 - smoothstep(.22, .29, absf(pos.x)))
+			var pesos := {}
+			for j in 4:
+				var osso := B[k * 4 + j]; pesos[osso] = pesos.get(osso, 0.0) + W[k * 4 + j] * (1.0 - f * .90) * (.45 if osso >= 17 else 1.0)
+			var abdomen := smoothstep(.96, 1.13, pos.y) * .65
+			pesos[PELVE] = pesos.get(PELVE, 0.0) + f * .90 * (1.0 - abdomen)
+			pesos[BARRIGA] = pesos.get(BARRIGA, 0.0) + f * .90 * abdomen
+			var ossos := pesos.keys(); ossos.sort_custom(func(x, y): return pesos[x] > pesos[y])
+			var total := 0.0
+			for j in mini(4, ossos.size()): total += pesos[ossos[j]]
+			for j in 4:
+				B[k * 4 + j] = ossos[j] if j < ossos.size() else 0
+				W[k * 4 + j] = pesos[ossos[j]] / maxf(total, .001) if j < ossos.size() else 0.0
+		V.append(pos); N.append(normal); U.append(Vector2(D.uv[k * 2], D.uv[k * 2 + 1]))
+	a[Mesh.ARRAY_VERTEX] = V; a[Mesh.ARRAY_NORMAL] = N; a[Mesh.ARRAY_TEX_UV] = U; a[Mesh.ARRAY_COLOR] = C; a[Mesh.ARRAY_BONES] = B; a[Mesh.ARRAY_WEIGHTS] = W; a[Mesh.ARRAY_INDEX] = PackedInt32Array(D.i)
 	var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a); return m
 ## Pistola presa na mão. z = para onde o cano olha, y = para cima, origem no meio do punho fechado. Medidas de uma pistola 9 mm.
 func pistola(o: Vector3) -> void:
@@ -96,10 +164,46 @@ func levanta(ponto: Vector3, carga: float, k: float) -> void:
 	braco(1, me, Vector3(.75, -1, -.1), Quaternion((E * esquerda.inverse()).orthonormalized()), k)
 func boca() -> Vector3: return esq.global_transform * esq.get_bone_global_pose(MAO_D) * (cano - lugar[MAO_D])
 ## u de 0 a 1. qual 0: direto de esquerda; 1: coronhada de direita
-func soco(u: float, qual: int) -> void: toca("soco%d" % qual, u, false); solto = Vector2.ZERO
+func soco(u: float, qual: int) -> void:
+	toca("soco%d" % qual, u, false); solto = Vector2.ZERO
+	braco_soco = 1 if qual == 0 else -1
+
+# Impede que punho/antebraço atravessem o tronco durante a extensão.
+func limita_soco() -> void:
+	if contato_soco == Vector3.INF: return
+	var centro := global_transform.affine_inverse() * contato_soco
+	var o := BRACO_E if braco_soco > 0 else BRACO_D
+	var mao := onde(o + 2); var cotovelo := onde(o + 1); var ombro := onde(o)
+	var direto := Vector2(mao.x - centro.x, mao.z - centro.z)
+	var lado := Vector2(-centro.x, -centro.z).normalized()
+	if lado.length_squared() < .001: lado = Vector2(0, -1)
+	var limite := .36
+	# O punho fica na face próxima do peito, inclusive quando o clipe o levaria para além.
+	if mao.y > centro.y - .42 and mao.y < centro.y + .48 and direto.dot(lado) < limite and absf(direto.cross(lado)) < .37:
+		var alvo := Vector3(centro.x + lado.x * limite, mao.y, centro.z + lado.y * limite)
+		alvo += Vector3(direto.x, 0, direto.y) - Vector3(lado.x, 0, lado.y) * direto.dot(lado)
+		braco(braco_soco, alvo, cotovelo - ombro, gira_de(o + 2), 1.0)
+	contato_soco = Vector3.INF
 func arrasta(f: float, t: float, bote: float, perto := 0.0, quieto := false) -> void:         # zumbi: cada um tem o seu jeito de andar; perto da presa os braços sobem, cada um no seu tempo
 	if quieto: toca("parado", t * .22); soma(BARRIGA, 13, 0, 5 * sin(t * .5)); soma(PEITO, 9, 6 * sin(t * .37)); soma(COXA_D, -5); soma(COXA_E, -9)
-	else: toca("zumbi%d" % jeito, f)
+	else:
+		# Reutiliza o ciclo capturado, dilatando um apoio sem alterar sua distância total.
+		var f2 := f + lado_manca * .044 * sin(f * TAU) + .013 * sin(f * TAU * 2.0)
+		toca("zumbi%d" % jeito, f2)
+		if variante_zumbi >= 0:
+			var passo := sin(f2 * TAU)
+			var apoio := cos(f2 * TAU)
+			alto -= .016 + .017 * pow(absf(apoio), 3.0)
+			solto.x += lado_manca * .025 * apoio
+			soma(PELVE, 2.0 * passo, 2.0 * apoio, lado_manca * 3.0 * apoio)
+			soma(COXA_D if lado_manca > 0 else COXA_E, 5.0 * maxf(0.0, passo))
+			fase_peso = f2
+	if variante_zumbi >= 0:
+		soma(BARRIGA, 5.0 + variante_zumbi * 2.0, 0.0, lado_manca * 4.0)
+		soma(PEITO, 4.0, lado_manca * 5.0, -lado_manca * 7.0)
+		soma(CABECA, -4.0, lado_manca * 7.0, lado_manca * (9.0 + variante_zumbi * 2.0))
+		soma(BRACO_D, 7.0, 0.0, -lado_manca * 6.0)
+		soma(BRACO_E, -4.0, 0.0, -lado_manca * 4.0)
 	var k := sin(clampf(bote, 0, 1) * PI); soma(PESCOCO, -10 - 12 * perto); soma(CABECA, -14 - 12 * perto + 5 * sin(t * 1.3), 9 * sin(t * .7 + 1), 12 * sin(t * .43))
 	soma(BARRIGA, 20 * k); soma(PEITO, 12 * k); soma(CABECA, -26 * k); var o := onde(PESCOCO)
 	for l: int in [-1, 1]:
@@ -135,7 +239,7 @@ func corpo_mole(dt: float) -> void:
 		var v := (g - onde_estava) / dt; onde_estava = g; if v.length() > 9: v = vel
 		var a := (v - vel) / dt; vel = v; acel = acel.lerp(a.limit_length(26), 1 - exp(-16 * dt))
 	var l := global_transform.basis.inverse() * acel; tomba = tomba.lerp(l, 1 - exp(-9 * dt))                      # inclina para onde acelera, como quem se equilibra
-	var i := Vector3.UP.cross(tomba) * .020 * firme; var R := Quaternion.from_euler(i.limit_length(.30)); fixo[PELVE] = R * fixo[PELVE]; raiz = R * raiz
+	var i := Vector3.UP.cross(tomba) * (.010 if variante_zumbi < 0 else .020) * firme; var R := Quaternion.from_euler(i.limit_length(.12 if variante_zumbi < 0 else .23)); fixo[PELVE] = R * fixo[PELVE]
 	for k in [BARRIGA, PEITO, CABECA, BRACO_D, BRACO_E]: giro_v[k] += (ggiro[k] as Quaternion).inverse() * Vector3.UP.cross(-l) * dt * (.7 if k < BRACO_D else 1.6) * firme      # inércia: o que está solto fica para trás
 	for k in 11:
 		giro_v[k] += (-(mola[k] as Vector3) * DURO[k] - giro_v[k] * 2 * .38 * sqrt(DURO[k])) * dt; mola[k] = (mola[k] + giro_v[k] * dt).limit_length(DOBRA[k]); if (mola[k] as Vector3).length() >= DOBRA[k] * .99: giro_v[k] *= .6
@@ -155,13 +259,18 @@ func balanca(dt: float) -> void:
 	for t in pano:
 		var G: Quaternion = ggiro[t.pai]; var a: Vector3 = T * (gpos[t.pai] + G * t.a); var reto: Vector3 = B * (G * t.d); var alvo := a + reto
 		if t.p == Vector3.INF or t.p.distance_to(alvo) > .6: t.p = alvo; t.v = Vector3.ZERO
-		var duro := 95.0 if t.tipo == 0 else 420.0
-		t.v += ((alvo - t.p) * duro + Vector3(0, -7, 0) * (1.0 if t.tipo == 0 else .3) + (vento - t.v) * (5.0 if t.tipo == 0 else 13.0)) * dt; var antes: Vector3 = t.p; t.p += t.v * dt
+		var duro := 255.0 if t.tipo == 0 else 480.0
+		var antes: Vector3 = t.p
+		var sub := maxi(1, ceili(dt / .008))
+		var h := dt / sub
+		for _i in sub:
+			t.v += ((alvo - t.p) * duro + Vector3(0, -2.7, 0) + vento * .6 - t.v * (28.0 if t.tipo == 0 else 36.0)) * h
+			t.p += t.v * h
 		if t.tipo == 0:
 			for c in [COXA_D, COXA_E]:                                  # coxa empurra a barra
 				var x: Vector3 = T * gpos[c]; var y: Vector3 = T * gpos[c + 1]; var u := clampf((t.p - x).dot(y - x) / (y - x).length_squared(), 0, 1); var e: Vector3 = t.p - x.lerp(y, u); if e.length() < .118: t.p += e.normalized() * (.118 - e.length())
-		var z: Vector3 = t.p - a; var lim := .95 if t.tipo == 0 else .22; var ang := z.angle_to(reto); if ang > lim: z = z.slerp(reto.normalized() * z.length(), 1 - lim / ang) if z.length() > .01 else reto
-		t.p = a + z.normalized() * t.l; t.p.y = maxf(t.p.y, .02); t.v = (t.v + (t.p - antes) / dt) * .5; t.v = t.v.limit_length(7)
+		var z: Vector3 = t.p - a; var lim := .24 if t.tipo == 0 else .12; var ang := z.angle_to(reto); if ang > lim: z = z.slerp(reto.normalized() * z.length(), 1 - lim / ang) if z.length() > .01 else reto
+		t.p = a + z.normalized() * t.l; t.p.y = maxf(t.p.y, .02); t.v = (t.v + (t.p - antes) / dt) * .5; t.v = t.v.limit_length(2.0)
 		var d: Vector3 = (G.inverse() * (I * (t.p - a))).normalized(); esq.set_bone_pose_rotation(t.o, Quaternion(t.d.normalized(), d))
 
 # ---------- corpo morto: vinte e dois pesos ligados por varas, com gravidade e chão
@@ -225,6 +334,7 @@ func aplica(dt: float) -> void:
 			for o in 17: fixo[o] = (fixo[o] * Quaternion.IDENTITY.slerp(sobra[o], k)).normalized()
 		raiz += p_sobra * k; firme = lerpf(firme, .25 if mira.size() and mira[2] > .5 else 1.0, 1 - exp(-10 * dt)); p_agora = raiz
 		var limpo := fixo.duplicate(); corpo_mole(dt); if mira.size(): levanta(mira[0], mira[1], mira[2])
+		limita_soco()
 		mira = []; for o in 17: q[o] = fixo[o]
 		pose_velha = limpo
 	for o in 17: esq.set_bone_pose_rotation(o, q[o])
