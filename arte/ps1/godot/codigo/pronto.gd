@@ -2,7 +2,7 @@ class_name Pronto extends Node3D
 # Cenário pronto: cada câmera é uma imagem; o herói e os zumbis andam em 3D dentro dela.
 # No desenho do cenário Y vai para o fundo; aqui x = X0 + x e z = -y.
 const X0 := 200.0
-const COMECO := Vector2(X0 - .7, -4.6)
+const COMECO := Vector2(X0 - .7, -6.6)
 const ABERTURA := 40.1
 const CAMERAS := [
 	[Vector3(X0 - .3, 2.5, 1.2), Vector3(X0 - .2, 3.3, -24.0), ABERTURA, Rect2(X0 - 12, -9.6, 24, 9.6)],
@@ -20,7 +20,7 @@ static func trilha(z: float) -> float: return X0 - 1.2 + 1.5 * sin((-z - 3.0) * 
 static func da_casa(p: Vector2) -> Vector2: var d := Vector2(p.x - CASA.x, CASA.y - p.y); return d.rotated(deg_to_rad(14))
 static func para_mundo(q: Vector2) -> Vector2: var d := q.rotated(-deg_to_rad(14)); return Vector2(CASA.x + d.x, CASA.y - d.y)
 static func prende(p: Vector2) -> Vector2:
-	var z := clampf(p.y, -19.0, -3.2); var c := trilha(z)
+	var z := clampf(p.y, -19.0, -5.8); var c := trilha(z)
 	var L := [Vector2(clampf(p.x, c - 2.3, c + 2.3), z), p.clamp(CLAREIRA.position, CLAREIRA.end)]
 	for r in PATIO: L.append(para_mundo(da_casa(p).clamp(r.position, r.end)))
 	var melhor := p; var d := INF
