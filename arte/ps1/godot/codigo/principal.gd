@@ -12,20 +12,25 @@ var toque_mira := Vector2.ZERO
 var baixar := false
 func area(n: String) -> Rect2:
 	var m := 14 * ui
-	var u := minf(clampf(minf(size.x,size.y)/5.9,44.0,100.0), (size.x-2*m)/5.75) if mundo.toque else 54*ui
+	# Escala relativa à tela física, sem o teto de 100 px em celulares de alta densidade.
+	var estreita := size.x < size.y*1.28
+	var u := minf(size.y*.24,(size.x-2*m)/(4.60 if estreita else 5.56)) if mundo.toque else 54*ui
 	var b := size-Vector2(m+u*.70,m+u*.70)
-	var mapa := {"atira":Vector3(0,0,1.40),"mirar":Vector3(-1.34,0,1.05),"soca":Vector3(0,-1.36,1.13),"chuta":Vector3(-1.27,-1.24,1.13),"recarrega":Vector3(-2.31,-.61,.84)}
+	var mapa := {"atira":Vector3(0,0,1.40),"mirar":Vector3(-1.38,0,1.16),"soca":Vector3(0,-1.36,1.13),"chuta":Vector3(-1.27,-1.24,1.13),"recarrega":Vector3(-2.39,-.65,1.02)}
+	if estreita: mapa["recarrega"]=Vector3(-.63,-2.39,1.02)
 	if mapa.has(n):
 		var f: Vector3 = mapa[n]
 		var d := Vector2.ONE*u*f.z
 		return Rect2(b+Vector2(f.x,f.y)*u-d/2,d)
 	match n:
-		"alavanca": return Rect2(m, size.y - m - u * 2.1, u * 2.1, u * 2.1)
+		"alavanca":
+			var d := u * (1.82 if estreita else 1.92)
+			return Rect2(m,size.y-m-d,d,d)
 		"cheia":
-			var d := (50.0 if mundo.toque else 40.0) * ui
+			var d := (60.0 if mundo.toque else 40.0) * ui
 			return Rect2(size.x - d - 4 * ui, 4 * ui, d, d)
 		"som":
-			var d := (50.0 if mundo.toque else 40.0) * ui
+			var d := (60.0 if mundo.toque else 40.0) * ui
 			return Rect2(size.x - 2*d - 8 * ui, 4 * ui, d, d)
 		"abre_cheia": return Rect2(size / 2 + Vector2(-130, 34) * gi(), Vector2(260, 54) * gi())
 		"abre_assim": return Rect2(size / 2 + Vector2(-130, 98) * gi(), Vector2(260, 44) * gi())
@@ -133,8 +138,8 @@ func clique(p: Vector2, i: int) -> void:
 		mundo.atira()
 		return
 	if dentro_botao("alavanca",p): alav = i; puxa(p); return
-	for n in ["soca","chuta","mirar","atira","recarrega"]:
-		if not dentro_botao(n,p): continue
+	var n := acao_em(p)
+	if not n.is_empty():
 		if n == "atira" and not mundo.h.mirar: return
 		botoes_pressionados[i]=n
 		match n:
@@ -151,6 +156,18 @@ func clique(p: Vector2, i: int) -> void:
 			"recarrega": mundo.recarrega()
 		return
 	if mundo.h.mirar and dedo<0: dedo = i; baixar=false
+# Aceita o toque um pouco além do círculo. Nas bordas compartilhadas
+# vence o botão mais próximo, sem prioridade pela ordem dos comandos.
+func acao_em(p: Vector2) -> String:
+	var escolhido := ""
+	var melhor := 1.16
+	for nome in ["soca","chuta","mirar","atira","recarrega"]:
+		var r := area(nome)
+		var distancia := p.distance_to(r.get_center())/(r.size.x*.5)
+		if distancia<melhor:
+			melhor=distancia
+			escolhido=nome
+	return escolhido
 func dentro_botao(n:String,p:Vector2)->bool:
 	var r := area(n)
 	return p.distance_to(r.get_center()) <= r.size.x*.5
@@ -196,7 +213,7 @@ func botao_acao(n:String,h:Dictionary)->void:
 	if n=="recarrega" and h.rec>0:
 		p.draw_arc(c,r-3,-PI*.5,-PI*.5+TAU*(1-h.rec/Mundo.RECARGA),48,Color("d3b48a"),3.0,true)
 func desenha() -> void:
-	var P := $Painel; var k := float(ponto); var h: Dictionary = mundo.h; var z := (2.6 if mundo.toque else 2.2) * ui; var c := area("som").get_center()
+	var P := $Painel; var k := float(ponto); var h: Dictionary = mundo.h; var z := (3.1 if mundo.toque else 2.2) * ui; var c := area("som").get_center()
 	for nome in ["som","cheia"]:
 		var r := area(nome)
 		P.draw_circle(r.get_center(),r.size.x*.48,Color("17141f",.29),true,-1,true)
