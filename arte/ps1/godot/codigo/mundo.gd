@@ -275,6 +275,10 @@ func entra_pronto() -> void:
 			m.shader = lisos[n]
 	pronto.mostra(atual)
 var nascidos := 0
+# a câmera do momento mostra quem está em pé neste ponto?
+func no_quadro(p: Vector2) -> bool:
+	for y in [.25, 1.0, 1.65]: if cam.is_position_in_frustum(Vector3(p.x, y + Casa.altura(p), p.y)): return true
+	return false
 func nasce(p: Vector2) -> void: var g := Gente.new(); add_child(g); var tipo := "podre" if FileAccess.file_exists("res://gente/podre.json") and (nascidos % 2 == 0) else "zumbi"; nascidos += 1; g.monta(tex(tipo), .88, false, tipo, [0,4,1,2][(nascidos - 1) % 4]); zumbis.append({g = g, p = p, giro = 0.0, fase = randf(), vida = 4.0, dor = 0.0, bote = 0.0, cai = 0.0, geme = randf_range(1, 5), vel = randf_range(.9, 1.15), manca = 0.0, v = Vector2.ZERO, empurra = Vector2.ZERO, sombra = mancha(Vector3.ZERO, Vector2(.95, .7))})
 func anda_para(p: Vector2, d: Vector2, r: float) -> Vector2:     # encosta e escorrega
 	p += d
@@ -676,6 +680,12 @@ func zumbi(z: Dictionary, dt: float) -> void:
 		if comecou and h.morto <= 0 and z.bote <= 0 and z.dor <= 0 and e.length() < 11.0: voz_zumbi(z,"geme")
 	z.empurra *= exp(-(5.0 if z.dor>.6 else 7.0) * dt); z.p = anda_corpo(z.p, z.empurra * dt, RAIO_ZUMBI, z); z.manca = maxf(0, z.manca - dt); var quer := Vector2.ZERO; g.arrasta(z.fase, tempo + z.vel * 40, 0.0, smoothstep(3.4, 1.3, e.length()) if comecou and h.morto <= 0 else 0.0, z.v.length() < .06 and z.dor <= 0 and z.bote <= 0)
 	pose_ferido(z,g,dt)
+	# fora do quadro ele geme antes e só morde depois: o jogador tem como saber
+	if no_quadro(z.p): z.oculto = 0.0
+	elif e.length() < 3.0:
+		if z.get("oculto", 0.0) <= 0.0 and comecou and h.morto <= 0: voz_zumbi(z, "geme"); z.geme = randf_range(7.0, 13.0)
+		z.oculto = z.get("oculto", 0.0) + dt
+	var avisou: bool = z.get("oculto", 0.0) <= 0.0 or z.oculto > 1.8
 	z.pausa=maxf(0,z.get("pausa",0.0)-dt)
 	if z.dor > 0: z.dor -= dt; z.fase -= z.empurra.length() * dt / g.passada("zumbi%d" % g.jeito)
 	elif z.bote > 0:
@@ -706,7 +716,7 @@ func zumbi(z: Dictionary, dt: float) -> void:
 			respinga(Vector3(h.p.x-dir.x*.18,1.48+Casa.altura(h.p),h.p.y-dir.y*.18),5,Vector3(dir.x,.2,dir.y))
 			if h.vida<=0: h.morto=.001
 	elif not comecou or h.morto>0 or e.length()>18.0: pass
-	elif e.length()<.98 and z.pausa<=0 and h.dor<=0 and absf(angle_difference(z.giro,atan2(e.x,e.y)))<.5 and (z.braco_ferido<=0 or e.length()<.82):
+	elif e.length()<.98 and avisou and quadro.restante<=0 and z.pausa<=0 and h.dor<=0 and absf(angle_difference(z.giro,atan2(e.x,e.y)))<.5 and (z.braco_ferido<=0 or e.length()<.82):
 		z.bote=MORDIDA; z.v=Vector2.ZERO
 		voz_zumbi(z,"ataca"); z.geme=randf_range(5.0,9.0)
 	elif e.length()<.84: quer=Vector2.ZERO

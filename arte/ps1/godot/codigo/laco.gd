@@ -11,7 +11,7 @@ const PONTOS := [Vector2(43.5, -8.0), Vector2(46.0, -11.0), Vector2(49.0, -7.0),
 	Vector2(36.0, 1.0), Vector2(48.5, -13.0), Vector2(29.0, 4.0)]                                          # os que o barulho chama
 var m: Mundo
 var rodas := [1, 1, 1]; var aberta := false; var facao := false; var cortado := false; var acordados := false; var caidos := {}
-var salvo := {}
+var salvo := {}; var fila := []
 var faces: Array = []; var tampa: Node3D; var lamina: Node3D; var mato: MeshInstance3D; var hastes: Array = []
 
 func peca(tam: Vector3, onde: Vector3, tex: String, pai: Node3D = null) -> MeshInstance3D:
@@ -53,9 +53,10 @@ func nasce(i: int) -> void:
 func vive() -> void:
 	for z in m.zumbis:
 		if z.has("id") and z.vida <= 0: caidos[z.id] = true
-	if not acordados and m.h.p.x > 25.0 and m.h.p.x < 80.0:
-		acordados = true
-		for i in 4: nasce(i)
+	if not acordados and m.h.p.x > 9.0 and m.h.p.x < 80.0:        # ainda na cabana: quando a câmera virar para a fazenda, já estão lá
+		acordados = true; fila.append_array([0, 1, 2, 3])
+	for i in fila.duplicate():                                    # ninguém aparece do nada: só nasce fora do quadro e longe dele
+		if not m.no_quadro(PONTOS[i]) and m.h.p.distance_to(PONTOS[i]) > 6.0: fila.erase(i); nasce(i)
 
 # o que há para fazer onde ele está: [tipo, índice] ou vazio
 func perto() -> Array:
@@ -74,7 +75,7 @@ func usa() -> bool:
 			var i: int = q[1]; rodas[i] = rodas[i] % 4 + 1; mostra(); m.toca("poe")
 			if rodas == SENHA:
 				aberta = true; mostra(); m.toca("tira", 3); avisa("O cadeado abriu... e algo ouviu")
-				for k in [4, 5, 6]: nasce(k)
+				fila.append_array([4, 5, 6])
 		"facao":
 			facao = true; mostra(); m.toca("tira"); avisa("Facão")
 		"mato":
@@ -101,7 +102,7 @@ func salva() -> void:
 		caidos = caidos.duplicate(), itens = m.itens.map(func(o): return o.visible), chave_no_chao = m.chave.visible}
 # chamada no começo e depois da morte: volta ao último descanso, se houve um
 func nova() -> void:
-	acordados = false
+	acordados = false; fila = []
 	if salvo.is_empty():
 		rodas = [1, 1, 1]; aberta = false; facao = false; cortado = false; caidos = {}; mostra(); return
 	rodas = salvo.rodas.duplicate(); aberta = salvo.aberta; facao = salvo.facao; cortado = salvo.cortado; caidos = salvo.caidos.duplicate(); mostra()

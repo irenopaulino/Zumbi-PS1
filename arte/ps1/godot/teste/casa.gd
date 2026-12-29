@@ -68,6 +68,7 @@ func executa() -> void:
 		for k in Laco.SENHA[i] - 1: m.pegar_item()
 		if m.laco.rodas[i] != Laco.SENHA[i]: push_error("roda errada")
 	verifica(m.laco.aberta, "a senha abre o cadeado")
+	m.atual = -1; m.camera(0.0); m.laco.vive()                     # nascem no quadro seguinte, fora da vista
 	verifica(m.zumbis.filter(func(z): return z.has("id") and z.id >= 4).size() == 3, "o barulho chama mortos")
 	m.h.p = anda(m, m.h.p, Vector2(Laco.CAIXA.x, -19.4))
 	verifica(m.pegar_item() and m.laco.facao, "pega o facão")
