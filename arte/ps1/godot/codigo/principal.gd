@@ -17,9 +17,11 @@ func area(n: String) -> Rect2:
 	var base := size-Vector2(m,m)
 	var mapa := {
 		"alavanca":Vector3(.19,.19,.38),
-		"mirar":Vector3(.16,.435,.17),
-		"acao":Vector3(.445,.16,.20),
-		"atira":Vector3(.16,.16,.30),
+		# Cluster de combate: mira acima, tiro grande embaixo à direita,
+		# ação imediatamente ao lado esquerdo e recarga fora da área de toque.
+		"mirar":Vector3(.24,.57,.19),
+		"acao":Vector3(.59,.18,.23),
+		"atira":Vector3(.18,.18,.34),
 		"recarrega":Vector3(.415,.395,.16)}
 	if mapa.has(n):
 		var f: Vector3 = mapa[n]
