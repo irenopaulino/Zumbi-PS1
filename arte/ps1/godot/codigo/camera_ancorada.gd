@@ -8,7 +8,6 @@ var comando := Vector2.ZERO
 var restante := 0.0
 var preparo := 0.0
 var escolta: Node3D
-var inclinacao := 0.0
 var azimute := 0.0
 var impulso := 0.0
 var velocidade := 0.0
@@ -24,14 +23,6 @@ func movimento(entrada: Vector2, dt: float) -> Vector2:
 		referencia = yaw
 		comando = entrada.normalized()
 	return entrada.rotated(-referencia)
-
-func arrastar(delta: Vector2) -> void:
-	azimute -= delta.x*2.55
-	inclinacao = clampf(inclinacao-delta.y*1.3,-.65,.50)
-
-func linha() -> Vector3:
-	var a := inclinacao+impulso
-	return Vector3(sin(azimute)*cos(a),sin(a),cos(azimute)*cos(a))
 
 func disparo() -> void:
 	velocidade = 2.5

@@ -31,7 +31,7 @@ func executa() -> void:
 		for i in 200:
 			await physics_frame
 			if z.vida <= 0: break
-			if i % 30 == 25: m.quadro.azimute = atan2(z.p.x - m.h.p.x, z.p.y - m.h.p.y); m.atira(); tiros += 1
+			if i % 30 == 25: m.cruz_em(m.osso(z, Gente.PEITO)); m.atira(); tiros += 1
 		verifica(z.vida <= 0, "tiro mata em %s (%d)" % [onde[0], tiros])
 	m.h.vida = 0; m.nova(); verifica(m.h.p == Pronto.COMECO and m.zumbis.size() == 4, "recomeça na fazenda nova")
 	print("falhas ", falhas); quit(1 if falhas else 0)

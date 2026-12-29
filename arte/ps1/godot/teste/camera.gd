@@ -17,6 +17,7 @@ func testar() -> void:
 	var dt := 1.0/60
 	m.mudo=true
 	m.comecou=true
+	for z in m.zumbis: z.g.position=Vector3(z.p.x,0,z.p.y)
 	var fixo := m.cam.position
 	var rumo: Vector2 = q.movimento(Vector2.RIGHT,dt)
 	m.h.p.x=1.8
@@ -40,7 +41,7 @@ func testar() -> void:
 	for i in 18:
 		m.camera(dt)
 		estavel = estavel and m.cam.transform.is_equal_approx(plano) and is_equal_approx(m.cam.fov,fov)
-	verificar(estavel and m.h.giro==PI,"mira sem movimento de câmera ou giro do jogador")
+	verificar(estavel and absf(angle_difference(m.h.giro,PI))<.01,"mira sem movimento de câmera ou giro do jogador")
 	m.h.sobe=1.0
 	m.atira()
 	m.atira()
@@ -55,11 +56,9 @@ func testar() -> void:
 	var inimigo: Dictionary=m.zumbis[0]
 	inimigo.p=Vector2(2,3)
 	inimigo.g.position=Vector3(2,0,3)
-	var cabeca: Vector3=inimigo.g.esq.global_transform*inimigo.g.esq.get_bone_global_pose(Gente.CABECA)*Vector3(0,.10,0)
-	var dir := (cabeca-Vector3(0,1.42,3)).normalized()
-	m.h.giro=atan2(dir.x,dir.z)
+	m.h.giro=PI/2
 	m.troca_mira()
-	q.inclinacao=asin(dir.y)
+	m.cruz_em(m.trecho(inimigo,Mundo.PARTES[0])[1])
 	m.h.espera=0.0
 	for i in 20: m.camera(dt)
 	m.riscos()
@@ -75,12 +74,13 @@ func testar() -> void:
 	var botao: Vector2=cena.area("mirar").get_center()
 	cena.clique(cena.area("alavanca").get_center(),1)
 	cena.clique(botao,2)
+	var antes := m.cruz
 	var drag:=InputEventScreenDrag.new()
 	drag.index=2
 	drag.position=botao+Vector2(30,0)
 	drag.relative=Vector2(30,0)
 	cena._input(drag)
-	verificar(cena.alav==1 and m.h.mirar and q.azimute<PI,"movimento e mira simultâneos")
+	verificar(cena.alav==1 and m.h.mirar and m.cruz.x>antes.x,"movimento e mira simultâneos")
 	cena.get_node("Tela").stretch=false
 	for tamanho in [Vector2i(422,195),Vector2i(426,240),Vector2i(195,422)]:
 		m.get_viewport().size=tamanho

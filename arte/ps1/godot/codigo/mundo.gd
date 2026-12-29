@@ -363,17 +363,8 @@ func camera(dt: float) -> void:
 		quadro.yaw=atan2(cam.basis.z.x,cam.basis.z.z)
 	quadro.atualizar(h,dt)
 	if h.mirar:
-		mirado()
-		# A marca fica sobre o próprio feixe se o impacto sair do quadro.
-		var origem := homem.boca()
-		ponto_laser=h.alvo3
-		var visivel := Rect2(Vector2.ZERO,tela).grow(-10)
-		if cam.is_position_behind(ponto_laser) or not visivel.has_point(cam.unproject_position(ponto_laser)):
-			ponto_laser=origem.move_toward(h.alvo3,3.2)
-			for i in 6:
-				if not cam.is_position_behind(ponto_laser) and visivel.has_point(cam.unproject_position(ponto_laser)): break
-				ponto_laser=origem.lerp(ponto_laser,.6)
-		alvo=cam.unproject_position(ponto_laser)
+		if atual != anterior and anterior >= 0 and not cruz_em(h.alvo3): cruz_a_frente()      # a câmera trocou: a cruz continua no mesmo lugar do mundo
+		mirado(); ponto_laser = h.alvo3
 	var luz := Vector4(h.p.x,h.p.y,sin(h.giro),cos(h.giro))
 	for mat in materiais_cenario:
 		mat.set_shader_parameter("guia",luz)
@@ -413,50 +404,85 @@ func audio_atualiza() -> void:
 
 func respinga(p: Vector3, n: int, d: Vector3) -> void: for k in n: gotas.append([p, d * randf_range(.3, 1.6) + Vector3(randf_range(-.6, .6), randf_range(0, 1.6), randf_range(-.6, .6)), randf_range(.5, 1.1), [Color("7b3c3c"), Color("4a1a1c"), Color("934a4c")][k % 3]])
 
+# ---------- mira: a cruz manda. O tiro vai no ponto do mundo que está debaixo dela.
+var cruz := Vector2(213, 120)                                    # lugar da cruz na tela, em pontos do quadro
+const PARTES := [[Gente.CABECA, -1, .125], [Gente.PEITO, Gente.PESCOCO, .19], [Gente.PELVE, Gente.PEITO, .17],
+	[Gente.BRACO_D, Gente.ANTE_D, .075], [Gente.ANTE_D, Gente.MAO_D, .07], [Gente.BRACO_E, Gente.ANTE_E, .075], [Gente.ANTE_E, Gente.MAO_E, .07],
+	[Gente.COXA_D, Gente.CANELA_D, .095], [Gente.CANELA_D, Gente.PE_D, .085], [Gente.COXA_E, Gente.CANELA_E, .095], [Gente.CANELA_E, Gente.PE_E, .085]]
+func osso(z: Dictionary, k: int) -> Vector3: return z.g.esq.global_transform * z.g.esq.get_bone_global_pose(k).origin
+func trecho(z: Dictionary, q: Array) -> Array:                   # as duas pontas de uma parte do corpo
+	if q[1] < 0: var T: Transform3D = z.g.esq.global_transform * z.g.esq.get_bone_global_pose(q[0]); return [T * Vector3(0, .04, 0), T * Vector3(0, .15, 0)]
+	return [osso(z, q[0]), osso(z, q[1])]
+func poe_cruz(p: Vector2) -> void: var folga := tela * .02; cruz = p.clamp(folga, tela - folga)
+func arrasta_cruz(d: Vector2) -> void: poe_cruz(cruz + d * (.95 if h.quem else 1.5))      # em cima do zumbi ela anda mais devagar, para escolher a parte
+func cruz_em(p: Vector3) -> bool:                                # leva a cruz a um ponto do mundo, se ele aparece na tela
+	if cam.is_position_behind(p): return false
+	var u := cam.unproject_position(p)
+	if not Rect2(Vector2.ZERO, tela).grow(-tela.y * .04).has_point(u): return false
+	poe_cruz(u); return true
+func cruz_a_frente() -> void:
+	var o := Vector3(h.p.x, Casa.altura(h.p) + 1.15, h.p.y); var d := Vector3(sin(h.giro), 0, cos(h.giro))
+	for longe in [4.0, 3.0, 2.2, 1.5, .9]: if cruz_em(o + d * minf(longe, bate(o, d, longe))): return
+	poe_cruz(tela * .5)
+func bate(o: Vector3, d: Vector3, longe: float) -> float:        # até onde um raio vai antes de parede ou chão
+	for c in caixas:
+		if c.has_point(o): continue
+		var hit = c.intersects_segment(o, o + d * longe)
+		if hit != null: longe = minf(longe, o.distance_to(hit))
+	var t := .1; var antes := 0.0
+	while t < longe:
+		var q := o + d * t
+		if q.y < Casa.altura(Vector2(q.x, q.z)):
+			for _i in 9: var meio := (antes + t) * .5; var w := o + d * meio; if w.y < Casa.altura(Vector2(w.x, w.z)): t = meio
+			else: antes = meio
+			return t
+		antes = t; t += .12 + t * .02
+	return longe
 func mirado() -> void:
-	# A intenção nasce no jogador, independente da transição da lente.
-	var o := Vector3(h.p.x,1.42+Casa.altura(h.p),h.p.y)
-	var d := quadro.linha()
-	var longe := 40.0
-	h.quem = null
-	if d.y < -.01: longe = minf(longe, -o.y/d.y)
-	for caixa in caixas:
-		var hit = caixa.intersects_segment(o,o+d*longe)
-		if hit != null: longe=minf(longe,o.distance_to(hit))
+	h.quem = null; h.barrado = false; h.ar = false; h.desvio = false
+	if not h.mirar: h.alvo3 = Vector3(h.p.x + sin(h.giro) * 3, 1.2 + Casa.altura(h.p), h.p.y + cos(h.giro) * 3); return
+	alvo = (cruz - Vector2(0, quadro.impulso * tela.y * .55)).clamp(Vector2.ZERO, tela)
+	var o := cam.project_ray_origin(alvo); var d := cam.project_ray_normal(alvo)
+	var fundo := bate(o, d, 60.0); var folga := 2 * tan(deg_to_rad(cam.fov) / 2) * .012; var melhor := INF; var fim := fundo; var perto := .9
 	for z in zumbis:
-		if z.vida <= 0: continue
-		for k in [[Gente.CABECA, .15, .10], [Gente.PEITO, .24, .08], [Gente.PELVE, .22, 0.0], [Gente.BRACO_D,.105,0.0],[Gente.BRACO_E,.105,0.0],[Gente.ANTE_D,.095,0.0],[Gente.ANTE_E,.095,0.0],[Gente.COXA_D,.12,-.15],[Gente.COXA_E,.12,-.15],[Gente.CANELA_D, .16, 0.0], [Gente.CANELA_E, .16, 0.0]]:
-			var c: Vector3 = z.g.esq.global_transform * z.g.esq.get_bone_global_pose(k[0]) * Vector3(0, k[2], 0); var t := (c - o).dot(d); if t > 0 and t < longe and (o + d * t).distance_to(c) < k[1]: longe = t; h.quem = z; h.parte = k[0]
-		# o corpo inteiro conta: antes a bala passava pelo vão entre o peito e a cabeça
-		if h.quem != z:
-			var esq: Transform3D = z.g.esq.global_transform
-			var quadril: Vector3 = esq * z.g.esq.get_bone_global_pose(Gente.PELVE).origin
-			var alto: Vector3 = esq * z.g.esq.get_bone_global_pose(Gente.CABECA) * Vector3(0, .10, 0)
-			var perto := Geometry3D.get_closest_points_between_segments(o, o + d * longe, quadril + Vector3.DOWN * .25, alto)
-			var t := (perto[0] - o).dot(d)
-			if t > 0 and t < longe and perto[0].distance_to(perto[1]) < .34:
-				longe = t; h.quem = z; h.parte = Gente.CABECA if perto[1].distance_to(alto) < .14 else Gente.PEITO
-	h.alvo3 = o + d * longe
-	# Mira assistida: apontou na direção do morto, o tiro desce (ou sobe) até o corpo, mesmo curvado.
-	var chao := Vector2(d.x, d.z)
-	if h.quem == null and chao.length() > .5:
-		var menor := longe + .4
-		for z in zumbis:
-			if z.vida <= 0: continue
-			var rel: Vector2 = z.p - Vector2(h.p.x, h.p.y)
-			var t := rel.dot(chao.normalized()); var lado := absf(rel.cross(chao.normalized()))
-			var y := o.y + d.y * t / chao.length()
-			if t <= 0 or t >= menor or lado > .42 or y < .2 or y > 2.1: continue
-			var peito: Vector3 = z.g.esq.global_transform * z.g.esq.get_bone_global_pose(Gente.PEITO).origin
-			if livre(o, peito): menor = t; h.quem = z; h.parte = Gente.PEITO; h.alvo3 = peito
-	# A boca da arma também precisa de uma linha livre até o impacto.
-	if h.mirar and h.sobe>.8:
-		var boca := homem.boca()
-		for caixa in caixas:
-			var hit = caixa.intersects_segment(boca,h.alvo3)
-			if hit != null and boca.distance_to(hit)+.01 < boca.distance_to(h.alvo3):
-				h.alvo3=hit
-				h.quem=null
+		if z.vida <= 0 or (z.g.global_position - o).dot(d) < -1.0: continue
+		var nota := INF; var onde_t := 0.0; var parte := 0
+		for q in PARTES:
+			var ab := trecho(z, q); var par := Geometry3D.get_closest_points_between_segments(o, o + d * 60.0, ab[0], ab[1])
+			var t := (par[0] - o).dot(d); var r: float = par[0].distance_to(par[1]) / (q[2] + folga * t)
+			if t > .2 and r < nota: nota = r; onde_t = t; parte = q[0]
+			if t > .2 and t < fundo and melhor == INF and par[0].distance_to(par[1]) < perto: perto = par[0].distance_to(par[1]); fim = t; h.ar = true
+		if nota < 1.0 and onde_t < fundo + .05 and onde_t < melhor: melhor = onde_t; h.quem = z; h.parte = parte
+	if h.quem: fim = melhor; h.ar = false
+	h.alvo3 = o + d * fim
+	if h.quem == null: fora_do_quadro()
+	var para: Vector2 = Vector2(h.alvo3.x, h.alvo3.z) - h.p
+	if para.length() > .35: quadro.azimute = atan2(para.x, para.y)
+	# Zumbi no caminho da bala: é ele que leva, mesmo com a cruz no de trás.
+	if h.sobe > .8:
+		var b := homem.boca(); var r: Vector3 = h.alvo3 - b; var cheio := r.length(); var chega := cheio - .30
+		if cheio > .5:
+			for z in zumbis:
+				if z.vida <= 0 or z == h.quem: continue
+				for q in PARTES:
+					var ab := trecho(z, q); var par := Geometry3D.get_closest_points_between_segments(b, h.alvo3, ab[0], ab[1]); var t := b.distance_to(par[0])
+					if t < chega and par[0].distance_to(par[1]) < q[2]: chega = t; h.quem = z; h.parte = q[0]
+			if chega < cheio - .30: h.alvo3 = b + r / cheio * chega; h.ar = false; h.desvio = true
+	# Parede entre a arma e o ponto: a bala para nela, e a cruz avisa.
+	if h.sobe > .8:
+		var boca := homem.boca(); var peito := Vector3(h.p.x, boca.y, h.p.y)
+		for c in caixas:
+			var hit = c.intersects_segment(peito, h.alvo3)
+			if hit != null and not c.has_point(peito) and hit.distance_to(h.alvo3) > .12: h.alvo3 = hit; h.quem = null; h.barrado = true; h.ar = false
+func fora_do_quadro() -> void:                                   # cruz encostada na borda alcança o zumbi colado nele que a câmera não mostra
+	var c := (cruz / tela - Vector2(.5, .5)) * 2
+	if maxf(absf(c.x), absf(c.y)) < .94: return
+	var lado := Vector2(cam.global_basis.x.x, cam.global_basis.x.z).normalized(); var funda := Vector2(cam.global_basis.z.x, cam.global_basis.z.z).normalized(); var perto := 4.0
+	for z in zumbis:
+		var e: Vector2 = z.p - h.p
+		if z.vida <= 0 or e.length() >= perto or no_quadro(z.p): continue
+		if Vector2(e.dot(lado), e.dot(funda)).normalized().dot(Vector2(c.x if absf(c.x) > .94 else 0.0, c.y if absf(c.y) > .94 else 0.0).normalized()) < .5: continue
+		perto = e.length(); h.quem = z; h.parte = Gente.PEITO; h.alvo3 = osso(z, Gente.PEITO); h.ar = false
 
 func livre(a: Vector3, b: Vector3) -> bool:                    # nada sólido entre os dois pontos
 	return not caixas.any(func(c): return c.intersects_segment(a, b) != null)
@@ -466,13 +492,12 @@ func troca_mira() -> void:
 	h.mirar = not h.mirar
 	h.pede = false
 	if h.mirar:
-		quadro.azimute=h.giro
-		quadro.inclinacao=0.0
-		# a mira puxa para o morto mais próximo que está à frente
+		quadro.azimute=h.giro; cruz_a_frente()
+		# a cruz já nasce no peito do morto mais próximo que está à frente
 		var perto := 12.0
 		for z in zumbis:
 			var ate: Vector2 = z.p - h.p
-			if z.vida > 0 and ate.length() < perto and absf(angle_difference(h.giro, atan2(ate.x, ate.y))) < .9 and livre(Vector3(h.p.x, 1.42 + Casa.altura(h.p), h.p.y), Vector3(z.p.x, 1.1 + Casa.altura(z.p), z.p.y)): perto = ate.length(); quadro.azimute = atan2(ate.x, ate.y)
+			if z.vida > 0 and ate.length() < perto and absf(angle_difference(h.giro, atan2(ate.x, ate.y))) < .9 and livre(Vector3(h.p.x, 1.42 + Casa.altura(h.p), h.p.y), osso(z, Gente.PEITO)) and cruz_em(osso(z, Gente.PEITO)): perto = ate.length()
 		mirado()
 ## Tudo que faz o golpe pesar: o tempo prende um instante, a câmera sacode, o aparelho vibra.
 func impacto(para: float, sacode: float, vibra := 0) -> void:
@@ -485,15 +510,17 @@ func suja(p: Vector3, t: float) -> void:                         # sangue que fi
 	for k in 9: m.quadra([c, c, R[k], R[(k + 1) % 9]], Vector3.UP, Rect2(0, 0, 1, 1))
 	var o := MeshInstance3D.new(); o.mesh = m.pronta(); o.material_override = tinta_sangue; add_child(o); nodoas.append(o); if nodoas.size() > 36: nodoas.pop_front().queue_free()
 var tinta_sangue: ShaderMaterial
+func passa_reto() -> void:                                       # errou por pouco: a bala segue até a parede ou o chão
+	if h.ar: var b := homem.boca(); var d: Vector3 = (h.alvo3 - b).normalized(); h.alvo3 = b + d * bate(b, d, 40.0)
 func atira() -> void:
-	if not h.mirar or h.morto > 0 or h.rec > 0 or h.espera > 0 or h.soco > 0: return
-	if h.sobe < .85 or quadro.preparo<.96 or absf(angle_difference(h.giro,quadro.azimute))>.17: h.pede = true; return
+	if not h.mirar or h.morto > 0 or h.rec > 0 or h.soco > 0: return
+	if h.espera > 0 or h.sobe < .85 or quadro.preparo<.96 or absf(angle_difference(h.giro,quadro.azimute))>.17: h.pede = true; return
 	h.pede = false
 	if h.tiros <= 0:
 		toca("seco")
 		if h.reserva <= 0: laco.avisa("Sem munição")
 		recarrega(); return
-	h.tiros -= 1; h.espera = .24; h.coice = 1.0; h.fuma = .7; brilho = .05; giro_fogo = randf() * TAU; rastro = .035; claro = 1.0; toca("tiro", 4); mirado(); fim_tiro=h.alvo3; quadro.disparo(); impacto(0, .10, 32)
+	h.tiros -= 1; h.espera = .24; h.coice = 1.0; h.fuma = .7; brilho = .05; giro_fogo = randf() * TAU; rastro = .035; claro = 1.0; toca("tiro", 4); mirado(); passa_reto(); fim_tiro=h.alvo3; quadro.disparo(); impacto(0, .10, 32)
 	var b := homem.boca(); var d: Vector3 = (h.alvo3 - b).normalized(); var lado := d.cross(Vector3.UP).normalized(); homem.tiro(); homem.vazia = h.tiros <= 0;  h.empurra -= Vector2(d.x, d.z) * .35
 	fagulha(b - d * .14 + Vector3(0, .03, 0), lado * randf_range(1.0, 1.7) + Vector3(0, randf_range(1.0, 1.6), 0) - d * .4, 1.6, .011, Color("d3a85a"), 1)
 	for k in 4: fagulha(b + d * .06 * k, d * (1.1 - k * .2) + Vector3(0, .25 + .1 * k, 0), randf_range(.14, .32), .012 + .006 * k, Color("b9beb4") if k % 2 else Color("98a19a"))
@@ -597,7 +624,7 @@ func _physics_process(dt: float) -> void:
 		elif h.mira > 0 and h.soco <= 0 and h.gira > .9: h.fase += h.gira * dt * .22; F.ronda(h.fase, 0)      # girou no lugar: os pés acompanham
 		elif h.mira > 0 and h.soco <= 0: F.firma(tempo); h.fase = .25
 		else: F.parado(tempo); h.fase = .25
-		h.sobe = clampf(h.sobe + (dt / .24 if (h.mira > 0 or h.rec > 0) and h.soco <= 0 else -dt / .30), 0, 1); if h.get("pede", false) and h.sobe >= .85: atira()
+		h.sobe = clampf(h.sobe + (dt / .24 if (h.mira > 0 or h.rec > 0) and h.soco <= 0 else -dt / .30), 0, 1); if h.get("pede", false) and h.sobe >= .85 and h.espera <= 0: atira()
 		if h.sobe > .01 and h.soco <= 0:
 			var p := Vector3(h.p.x, Casa.altura(h.p), h.p.y); var baixo := p + Vector3(olha.x * .5, .1, olha.y * .5); var a: Vector3 = h.alvo3 if para.length() > .5 else p + Vector3(olha.x * 2, 1.2, olha.y * 2); if h.mira <= 0: a = p + Vector3(olha.x * 2, 1.0, olha.y * 2)
 			h.a = a if h.sobe < .1 or (h.a as Vector3).distance_to(a) > 9 else (h.a as Vector3).lerp(a, 1 - exp(-24 * dt)); F.aponta(baixo.lerp(h.a, smoothstep(0, 1, h.sobe)), 1 - h.rec / RECARGA if h.rec > 0 else 0.0, h.sobe)      # a mão persegue a mira, não gruda nela
@@ -741,7 +768,6 @@ func riscos() -> void:                                           # laser, clarã
 	if no_pronto: cam.h_offset = 0; cam.v_offset = 0                # o fundo é uma imagem: a câmera não pode sair do lugar
 	if arma:
 		var b := homem.boca(); var ate: Vector3 = ponto_laser
-		if h.quem == null: for c in caixas: var q = c.intersects_segment(b, ate); if q != null and c.size.y > 1.9 and not c.has_point(b): ate = q      # o feixe para na parede da cabana
 		risco.surface_begin(Mesh.PRIMITIVE_LINES); risco.surface_set_color(Color("ff2929")); risco.surface_add_vertex(b); risco.surface_set_color(Color("ff2929")); risco.surface_add_vertex(ate); risco.surface_end()
 	if rastro > 0: risco.surface_begin(Mesh.PRIMITIVE_LINES); for v in [homem.boca(), fim_tiro]: risco.surface_set_color(Color("fff3d0")); risco.surface_add_vertex(v)
 	if rastro > 0: risco.surface_end()

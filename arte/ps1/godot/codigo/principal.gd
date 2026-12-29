@@ -10,6 +10,7 @@ func gi() -> float: return maxf(.8, minf(size.x / 440, size.y / 330))
 var botoes_pressionados := {}
 var toque_mira := Vector2.ZERO
 var baixar := false
+var firme := false
 func area(n: String) -> Rect2:
 	var m := 14 * ui
 	# O centro do botão de ação permanece fixo nos três modos.
@@ -118,6 +119,11 @@ func _notification(what: int) -> void:
 		dono_acao=-1
 		botoes_pressionados.clear()
 
+var rato := Vector2.INF
+func mira_rato() -> void:                                        # no PC a cruz é o próprio mouse
+	mundo.troca_mira()
+	if mundo.h.mirar and not mundo.toque and rato != Vector2.INF: mundo.poe_cruz(rato / fator); mundo.mirado()
+
 func _input(e: InputEvent) -> void:
 	if e is InputEventKey and not e.pressed and e.physical_keycode==KEY_E and dono_acao==-2:
 		avaliar_acao(true)
@@ -131,15 +137,15 @@ func _input(e: InputEvent) -> void:
 			KEY_R: mundo.recarrega()
 			KEY_E: iniciar_acao(-2)
 			KEY_C: mundo.chuta()
-			KEY_Q: mundo.troca_mira()
+			KEY_Q: mira_rato()
 			KEY_M: mundo.mudo = not mundo.mudo
 	elif e is InputEventMouseMotion:
 		if not mundo.toque:
 			if mundo.h.mirar:
-				mundo.quadro.arrastar(e.relative / size.y)
-			else: mundo.alvo = e.position / fator
+				mundo.poe_cruz(e.position / fator)
+			rato = e.position
 	elif e is InputEventMouseButton and e.pressed and not (mundo.toque and e.device == -1):
-		if e.button_index == MOUSE_BUTTON_RIGHT and mundo.comecou and fim < 0: mundo.troca_mira()
+		if e.button_index == MOUSE_BUTTON_RIGHT and mundo.comecou and fim < 0: mira_rato()
 		elif e.button_index == MOUSE_BUTTON_LEFT: mundo.toque = false; clique(e.position, -1)
 	elif e is InputEventScreenTouch:
 		if e.pressed:
@@ -150,15 +156,16 @@ func _input(e: InputEvent) -> void:
 			if e.index == alav: alav = -1; alav_v = Vector2.ZERO; fundo_alav = false
 			if e.index == dedo:
 				if baixar and not e.canceled and mundo.h.mirar: mundo.troca_mira()
-				baixar = false
+				baixar = false; firme = false
 				dedo = -1
 			botoes_pressionados.erase(e.index)
 	elif e is InputEventScreenDrag:
 		if e.index == alav: puxa(e.position)
 		elif e.index == dedo and mundo.h.mirar:
 			if baixar and e.position.distance_to(toque_mira)<area("mirar").size.x*.10: return
-			baixar=false
-			mundo.quadro.arrastar(e.relative / minf(size.x,size.y))
+			if firme and e.position.distance_to(toque_mira)<area("atira").size.x*.16: return
+			baixar=false; firme=false
+			mundo.arrasta_cruz(e.relative / fator)
 func clique(p: Vector2, i: int) -> void:
 	if area("cheia").has_point(p): tela_cheia(); return
 	if area("som").has_point(p): mundo.mudo = not mundo.mudo; return
@@ -168,7 +175,7 @@ func clique(p: Vector2, i: int) -> void:
 		return
 	if fim >= 0: fim = -1; mundo.nova(); return
 	if i < 0:
-		if not mundo.h.mirar: mundo.alvo = p / fator
+		if mundo.h.mirar: mundo.poe_cruz(p / fator)
 		mundo.atira()
 		return
 	if dentro_botao("alavanca",p): alav = i; puxa(p); return
@@ -185,7 +192,7 @@ func clique(p: Vector2, i: int) -> void:
 				if not baixar: mundo.troca_mira()
 			"atira":
 				mundo.atira()
-				if dedo<0: dedo=i; baixar=false
+				if dedo<0: dedo=i; baixar=false; firme=true; toque_mira=p      # o dedo que atira só mexe a cruz se arrastar de verdade
 			"recarrega": mundo.recarrega()
 		return
 	if mundo.h.mirar and dedo<0: dedo = i; baixar=false
@@ -308,10 +315,12 @@ func desenha() -> void:
 		var b := roundf((h.dor - .55) / .35 * 9) * k
 		for r in [Rect2(0, 0, size.x, b), Rect2(0, size.y - b, size.x, b), Rect2(0, 0, b, size.y), Rect2(size.x - b, 0, b, size.y)]: P.draw_rect(r, Color("6a1a1c", .85))
 	if fim < 0 and h.morto <= 0 and h.mirar:
-		var p: Vector2 = mundo.alvo.floor() * float(fator); var a := (2 if h.quem else 4) + roundi(h.coice*4.0)
-		for g in [[Color("17141f"), 1], [Color("fcccc5"), 0]]: for q in [-a - 4, a + 1]: P.draw_rect(Rect2(p + Vector2(q - g[1], -g[1]) * k, Vector2(4 + 2 * g[1], 1 + 2 * g[1]) * k), g[0]); P.draw_rect(Rect2(p + Vector2(-g[1], q - g[1]) * k, Vector2(1 + 2 * g[1], 4 + 2 * g[1]) * k), g[0])
+		var p: Vector2 = (mundo.alvo * float(fator)).round(); var a := (2 if h.quem else 4) + roundi(h.coice*4.0)
+		var cor := Color("ff5a4c") if h.quem else Color("8b8f8a") if h.barrado else Color("fcccc5")      # vermelha: vai acertar. cinza: tem parede no meio
+		for g in [[Color("17141f"), 1], [cor, 0]]: for q in [-a - 4, a + 1]: P.draw_rect(Rect2(p + Vector2(q - g[1], -g[1]) * k, Vector2(4 + 2 * g[1], 1 + 2 * g[1]) * k), g[0]); P.draw_rect(Rect2(p + Vector2(-g[1], q - g[1]) * k, Vector2(1 + 2 * g[1], 4 + 2 * g[1]) * k), g[0])
+		P.draw_rect(Rect2(p, Vector2(k, k)), cor)
 	if h.get("acertou", 0.0) > 0 and h.mirar:                    # marca de acerto em volta da mira
-		var p: Vector2 = mundo.alvo.floor() * float(fator)
+		var p: Vector2 = (mundo.alvo * float(fator)).round()
 		for a in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:
 			for j in 3: P.draw_rect(Rect2(p + a * (4 + j) * k, Vector2(k, k)), Color("e0474c"))
 	if recado > 0: texto("Este aparelho não deixa abrir em tela cheia.", Vector2(size.x / 2, 60 * ui))
