@@ -17,7 +17,7 @@ void fragment() {
 	vec3 p = (INV_VIEW_MATRIX * vec4(raio * z, 1.)).xyz;
 	vec2 q = uv * vec2(3.2, 5.) + vec2(TIME * .018, 0.);     // bruma que passa devagar
 	float b = .5 + .25 * sin(q.x * 2.1 + sin(q.y * 1.7 + TIME * .05)) + .25 * sin(q.x * 3.7 - q.y * 2.3);
-	c = mix(c, vec3(.36, .37, .35), b * .16 * smoothstep(10., 45., d) * step(d, 200.));
+	c = mix(c, vec3(.37, .46, .37), b * .16 * smoothstep(10., 45., d) * step(d, 200.));
 	vec3 m = p - clarao.xyz; c += c * vec3(5., 3.4, 1.7) * clarao.w / (1. + dot(m, m) * .9);
 	ALBEDO = c;
 	vec4 k = PROJECTION_MATRIX * vec4(0., 0., -min(z, 65.), 1.);
