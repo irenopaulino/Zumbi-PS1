@@ -11,7 +11,9 @@ var folhas: Array = []; var abertura := 0.0; var aberto := false
 const AREAS := [Rect2(-10.6, -4.6, 29.0, 11.2), Rect2(17.0, 1.4, 21.0, 5.0), Rect2(26.0, -10.2, 27.0, 19.2),
 	Rect2(39.6, -20.5, 2.1, 11.0), Rect2(36.0, -48.6, 9.0, 29.6),
 	Rect2(41.45, -52.8, .9, 4.6), Rect2(35.0, -79.6, 13.0, 27.2),         # a tábua sobre a vala e o pomar
-	Rect2(38.83, -94.6, 1.8, 15.6), Rect2(32.0, -117.0, 20.0, 23.0)]     # a ponte de ferro e a clareira da casa verde
+	Rect2(38.83, -94.6, 1.8, 15.6), Rect2(32.0, -117.0, 20.0, 23.0),     # a ponte de ferro e a clareira da casa verde
+	Rect2(34.0, -128.0, 4.0, 12.0), Rect2(30.0, -148.0, 22.0, 21.0),           # a trilha e a cabana na mata
+	Rect2(90.0, -70.0, 9.0, 7.0)]                                               # o porão (fica à parte)
 static func prende(p: Vector2) -> Vector2:
 	var melhor := p; var d := INF
 	for a in AREAS:
@@ -20,7 +22,7 @@ static func prende(p: Vector2) -> Vector2:
 	return melhor
 # obstáculos (no mundo)
 static func barreiras() -> Array:
-	return paredes_verdes() + [Rect2(26.6, -18.4, 13.2, 7.9), Rect2(41.8, -27.2, 7.5, 7.3), Rect2(28.4, -4.5, 4.2, 2.2),
+	return paredes_verdes() + paredes_mata() + [Rect2(26.6, -18.4, 13.2, 7.9), Rect2(41.8, -27.2, 7.5, 7.3), Rect2(28.4, -4.5, 4.2, 2.2),
 		Rect2(16.8, -4.8, .4, 6.0), Rect2(16.8, 6.4, .4, 3.0)]
 static func circulos() -> Array:
 	return [[38.8, -20.5, .7], [25.0, -16.0, .6], [53.0, -16.0, .35]]
@@ -430,18 +432,146 @@ func casa_verde() -> void:
 		var q := Vector3(R.randf_range(-8, 18), 0, R.randf_range(-118, -93))
 		if not (q.x > -.6 and q.x < 9.5 and q.z > -113.3 and q.z < -106.8) and absf(q.x - rio_x()) > 1.3: milho(q, .22)
 
+# ---------- a cabana na mata (local: centro em x 4, frente em z -138)
+const CAB := Vector2(4.0, -138.0)
+const VARANDA2 := Rect2(39.0, -138.0, 6.6, 1.7)        # no mundo
+const ESCADA2 := Rect2(41.2, -136.3, 1.5, 1.7)
+const PISO2 := .8
+static func paredes_mata() -> Array:
+	return [Rect2(34.6, -142.6, 11.2, 4.75),                                   # corpo
+		Rect2(38.8, -136.42, 2.45, .1), Rect2(42.65, -136.42, 3.15, .1),        # guarda-corpo da frente
+		Rect2(38.82, -137.85, .1, 1.45), Rect2(45.66, -137.85, .1, 1.45),       # e dos lados
+		Rect2(37.7, -137.4, 1.0, 1.0)]                                          # o tronco
+func esverdeado(o: Vector3, dir: Vector3, nrm: Vector3, larg: float, de: float, ate: float, cor: float, empena := false) -> void:
+	var antes: SurfaceTool = sts.get("lisa"); sts["lisa"] = st("musgo")
+	forra(o, dir, nrm, larg, de, ate, cor, empena)
+	if antes: sts["lisa"] = antes
+	else: sts.erase("lisa")
+func copa(p: Vector3, raio: float) -> void:
+	var s := st("folhagem"); var a := R.randf() * PI; var tom := R.randf_range(.7, 1.05)
+	for k in 2:
+		var d := Vector3(cos(a + k * PI / 2), 0, sin(a + k * PI / 2)) * raio
+		var P := [p - d + Vector3.UP * raio * .8, p + d + Vector3.UP * raio * .8, p + d - Vector3.UP * raio * .8, p - d - Vector3.UP * raio * .8]
+		var U := [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)]
+		for i in [0, 1, 2, 0, 2, 3]:
+			s.set_color(Color(tom, tom, tom)); s.set_normal(Vector3(0, .8, .3).normalized()); s.set_uv(U[i]); s.add_vertex(P[i])
+func cabana_mata() -> void:
+	var cx := CAB.x; var zf := CAB.y; var zb := zf - 4.5
+	var xa := cx - 5.3; var xm := cx - 1.6; var x1 := cx + 5.3
+	# ala da esquerda, alta e estreita, com a empena para a frente
+	esverdeado(Vector3(xa, 0, zf), Vector3(1, 0, 0), Vector3(0, 0, 1), xm - xa, .15, 3.0, 1.0)
+	esverdeado(Vector3(xa, 0, zf), Vector3(1, 0, 0), Vector3(0, 0, 1), xm - xa, 3.0, 4.3, 1.0, true)
+	esverdeado(Vector3(xa, 0, zb), Vector3(0, 0, 1), Vector3(-1, 0, 0), zf - zb, .15, 3.0, .85)
+	esverdeado(Vector3(xm, 0, zb), Vector3(-1, 0, 0), Vector3(0, 0, -1), xm - xa, .15, 3.0, .75)
+	var mx := (xa + xm) / 2
+	for lado in [-1.0, 1.0]:
+		var bx: float = mx + lado * ((xm - xa) / 2 + .25)
+		quad("telhado", [Vector3(mx, 4.4, zf + .3), Vector3(mx, 4.4, zb - .3), Vector3(bx, 2.95, zb - .3), Vector3(bx, 2.95, zf + .3)], Vector3(lado, 1.2, 0).normalized(), .85)
+		viga(Vector3(mx, 4.36, zf + .32), Vector3(bx, 2.9, zf + .32), Vector2(.1, .14))
+	caixa("vidro", Vector3(xa + 1.0, 2.25, zf + .11), Vector3(.6, .6, .02)); moldura(xa + .7, zf, .6, 1.95, 2.55)
+	for i in 3: caixa("escura", Vector3(xa + .82 + i * .18, 2.25, zf + .16), Vector3(.05, .6, .02), 1.2, 0, true)
+	# corpo com a varanda: tábuas em pé ao fundo, telhado caindo para a frente
+	var z := xm
+	while z < x1 - .01:
+		var w := minf(.24, x1 - z); caixa("musgo", Vector3(z + w / 2, 1.9, zf - .02 + R.randf() * .03), Vector3(w - .02, 2.3, .05), R.randf_range(.5, .75), 0, true); z += .24
+	caixa("vidro", Vector3((xm + x1) / 2, 1.9, zf - .08), Vector3(x1 - xm, 2.3, .02))
+	esverdeado(Vector3(x1, 0, zf), Vector3(0, 0, -1), Vector3(1, 0, 0), zf - zb, .15, 3.0, .9)
+	esverdeado(Vector3(x1, 0, zb), Vector3(-1, 0, 0), Vector3(0, 0, -1), x1 - xm, .15, 3.0, .75)
+	quad("telhado", [Vector3(xm - .2, 3.9, zf - 2.2), Vector3(x1 + .25, 3.9, zf - 2.2), Vector3(x1 + .25, 2.95, zf + 1.85), Vector3(xm - .2, 2.95, zf + 1.85)], Vector3(0, 1, .3).normalized(), .8)
+	quad("telhado", [Vector3(x1 + .25, 3.9, zf - 2.2), Vector3(xm - .2, 3.9, zf - 2.2), Vector3(xm - .2, 2.9, zb - .3), Vector3(x1 + .25, 2.9, zb - .3)], Vector3(0, 1, -.4).normalized(), .65)
+	for i in 34: copa(Vector3(R.randf_range(xm + 1.0, x1), R.randf_range(3.05, 3.35), zf + R.randf_range(.2, 1.6)), .3)
+	# porta, assoalho alto, postes, escada e guarda-corpo (medidas da varanda em VARANDA2/ESCADA2)
+	var px0 := VARANDA2.position.x - ORIGEM.x; var px1 := VARANDA2.end.x - ORIGEM.x; var pz := VARANDA2.end.y
+	var ex0 := ESCADA2.position.x - ORIGEM.x; var ex1 := ESCADA2.end.x - ORIGEM.x
+	var meio := (ex0 + ex1) / 2
+	caixa("vidro", Vector3(meio, 1.85, zf + .05), Vector3(1.0, 2.1, .02)); moldura(meio - .5, zf - .04, 1.0, PISO2, 2.9)
+	for i in 3: caixa("escura", Vector3(meio - .25 + i * .2, 1.82, zf + .09), Vector3(.19, 2.02, .04), .9, 0, true)
+	for i in range(int((px1 - px0) / .26) + 1): caixa("musgo", Vector3(px0 + .13 + i * .26, PISO2 - .05, (zf + pz) / 2), Vector3(.24, .09, pz - zf), R.randf_range(.75, 1.0))
+	caixa("escura", Vector3((px0 + px1) / 2, PISO2 - .18, pz - .06), Vector3(px1 - px0, .18, .1), .8)
+	for x in [px0 + .06, meio - 1.0, meio + 1.0, px1 - .06]:
+		caixa("musgo", Vector3(x, 1.95, pz - .07), Vector3(.13, 2.35, .13), .95, 0, true)
+		caixa("escura", Vector3(x, .36, pz - .1), Vector3(.2, .72, .2), .7, 0, true)
+	for par in [[px0, ex0], [ex1, px1]]:
+		caixa("musgo", Vector3((par[0] + par[1]) / 2, PISO2 + .9, pz - .05), Vector3(par[1] - par[0], .09, .09), 1.1)
+		var x: float = par[0] + .12
+		while x < par[1]: caixa("musgo", Vector3(x, PISO2 + .45, pz - .05), Vector3(.05, .9, .05), .9, 0, true); x += .22
+	for i in 5:
+		var y := PISO2 - (i + 1) * PISO2 / 5.0; var zz := pz + (i + .5) * ESCADA2.size.y / 5.0
+		caixa("musgo", Vector3(meio, y + .03, zz), Vector3(ex1 - ex0 + .1, .09, .36), 1.05)
+		caixa("escura", Vector3(meio, y - .07, zz - .1), Vector3(ex1 - ex0, .14, .05), .5)
+	for x in [ex0 - .04, ex1 + .04]:
+		viga(Vector3(x, PISO2 + .9, pz), Vector3(x, .9, pz + ESCADA2.size.y), Vector2(.08, .09))
+		for i in 4:
+			var f := (i + .5) / 4.0
+			caixa("musgo", Vector3(x, PISO2 * (1 - f) + .45, pz + f * ESCADA2.size.y), Vector3(.06, .95, .06), .9, 0, true)
+	quad("pedra", [Vector3(xa, .2, zf + .1), Vector3(xm, .2, zf + .1), Vector3(xm, 0, zf + .1), Vector3(xa, 0, zf + .1)], Vector3(0, 0, 1), .5)
+	# o tronco grosso na frente, um galho torto, e a mata verde em volta
+	tronco(Vector3(cx - 1.8, 0, zf + 1.1), .5, 11.0)
+	viga(Vector3(cx - 3.4, 0, zf + 1.3), Vector3(cx - 3.0, 2.2, zf + .8), Vector2(.09, .09), "casca"); viga(Vector3(cx - 3.0, 2.2, zf + .8), Vector3(cx - 3.3, 4.0, zf + .6), Vector2(.06, .06), "casca")
+	var n := 0
+	while n < 170:
+		var p := Vector3(R.randf_range(-16, 24), 0, R.randf_range(-166, -119))
+		if p.x > cx - 7.0 and p.x < cx + 7.0 and p.z > zb - 1.0 and p.z < zf + 7.0: continue     # clareira
+		if absf(p.x) < 2.6 and p.z > zf: continue                                                 # trilha
+		if p.z > -117.5: continue
+		var alto := R.randf_range(6.0, 10.0); tronco(p, R.randf_range(.09, .24), alto); n += 1
+		for k in 3: copa(p + Vector3(R.randf_range(-1.2, 1.2), alto * R.randf_range(.55, 1.0), R.randf_range(-1, 1)), R.randf_range(.9, 1.7))
+	var t := -116.0
+	while t > zf + 6.0:                                             # a trilha até ela
+		quad("terra", [Vector3(-1.0, .06, t - 1.0), Vector3(1.0, .06, t - 1.0), Vector3(1.0, .06, t), Vector3(-1.0, .06, t)], Vector3.UP, .65); t -= 1.0
+	for i in 420:
+		var p := Vector3(R.randf_range(-8, 16), 0, R.randf_range(-150, -118))
+		if not (p.x > xa - .4 and p.x < x1 + .4 and p.z > zb - .4 and p.z < zf + 3.6) and absf(p.x) > 1.1: milho(p, R.randf_range(.2, .4))
+
+# ---------- o porão: concreto, vigas no teto e a escada (no mundo x 90..99, z -70..-63)
+func porao() -> void:
+	var x0 := 90.0 - ORIGEM.x; var x1 := 99.0 - ORIGEM.x; var zf := -63.0; var zb := -70.0; var H := 2.8
+	quad("piso", [Vector3(x0, .02, zb), Vector3(x1, .02, zb), Vector3(x1, .02, zf), Vector3(x0, .02, zf)], Vector3.UP, .72)
+	quad("concreto", [Vector3(x0, H, zb), Vector3(x1, H, zb), Vector3(x1, 0, zb), Vector3(x0, 0, zb)], Vector3(0, 0, 1), .75)
+	quad("concreto", [Vector3(x0, H, zf), Vector3(x0, H, zb), Vector3(x0, 0, zb), Vector3(x0, 0, zf)], Vector3(1, 0, 0), .6)
+	quad("concreto", [Vector3(x1, H, zb), Vector3(x1, H, zf), Vector3(x1, 0, zf), Vector3(x1, 0, zb)], Vector3(-1, 0, 0), .65)
+	quad("escura", [Vector3(x0, H + .25, zb), Vector3(x1, H + .25, zb), Vector3(x1, H + .25, zf + 2.0), Vector3(x0, H + .25, zf + 2.0)], Vector3.DOWN, .5)
+	var x := x0 + .25
+	while x < x1: caixa("escura", Vector3(x, H + .1, (zf + zb) / 2 + 1.0), Vector3(.14, .26, zf - zb + 2.0), 1.15); x += .62
+	viga(Vector3(x0, H - .12, zb + 2.6), Vector3(x1, H - .12, zb + 2.6), Vector2(.1, .1), "ferro")
+	viga(Vector3(x1 - .25, H - .35, zb), Vector3(x1 - .25, H - .35, zf), Vector2(.22, .22), "ferrugem")
+	viga(Vector3(x1 - .25, H - .35, zb + 1.4), Vector3(x1 - .25, 0, zb + 1.4), Vector2(.1, .1), "ferrugem")
+	# escada de concreto junto à parede esquerda, subindo para o fundo
+	for i in 9:
+		caixa("concreto", Vector3(x0 + .75, .14 + i * .28, -64.6 - i * .42), Vector3(1.45, .28, .44), 1.0 - (i % 2) * .12)
+		caixa("concreto", Vector3(x0 + .75, (.14 + i * .28) / 2, -64.6 - i * .42), Vector3(1.4, .14 + i * .28, .4), .55)
+	viga(Vector3(x0 + 1.52, 1.0, -64.4), Vector3(x0 + 1.52, 3.3, -68.1), Vector2(.09, .12), "cinza")
+	for i in 5: caixa("cinza", Vector3(x0 + 1.52, .6 + i * .56, -64.6 - i * .84), Vector3(.08, .85, .08), .8, 0, true)
+	# estante de ferro, lavadora, aquecedor, tambor, caixa e colchão
+	var ex := x0 + 3.3
+	for dx in [0.0, 1.9]:
+		for dz in [0.0, .45]: caixa("ferro", Vector3(ex + dx, .95, zb + .15 + dz), Vector3(.07, 1.9, .07), 2.0)
+	for y in [.35, .95, 1.55]: caixa("cinza", Vector3(ex + .95, y, zb + .38), Vector3(1.95, .06, .5), .8)
+	for q in [[.35, 1.14, "ferrugem"], [.8, 1.09, "curativo"], [1.5, .53, "pneu"], [1.2, 1.72, "ferrugem"]]: caixa(q[2], Vector3(ex + q[0], q[1], zb + .4), Vector3(.24, .32, .24), 1.0)
+	caixa("cinza", Vector3(x0 + 5.9, .55, zb + .45), Vector3(.8, 1.1, .7), 1.15); caixa("ferro", Vector3(x0 + 5.9, 1.16, zb + .2), Vector3(.8, .16, .2), 1.8)
+	for k in 10:
+		var a := TAU * k / 10.0; var b := TAU * (k + 1) / 10.0
+		for c in [[x1 - 1.5, zb + .7, .36, 1.7, "cinza", 1.25], [x0 + 2.3, zb + .6, .34, .95, "ferrugem", 1.0]]:
+			var p := Vector3(c[0], 0, c[1]); var r0: Vector3 = Vector3(cos(a), 0, sin(a)) * c[2]; var r1: Vector3 = Vector3(cos(b), 0, sin(b)) * c[2]
+			quad(c[4], [p + r0 + Vector3.UP * c[3], p + r1 + Vector3.UP * c[3], p + r1 + Vector3.UP * .05, p + r0 + Vector3.UP * .05], (r0 + r1).normalized(), c[5])
+			tri(c[4], p + Vector3.UP * c[3], p + r0 + Vector3.UP * c[3], p + r1 + Vector3.UP * c[3], c[5] * .7)
+	viga(Vector3(x1 - 1.5, 1.7, zb + .7), Vector3(x1 - 1.5, H, zb + .7), Vector2(.16, .16), "ferro")
+	caixa("lisa", Vector3(x0 + 2.3, .3, -67.9), Vector3(.7, .6, .6), 1.25)
+	caixa("cinza", Vector3(x1 - .75, .17, -65.3), Vector3(1.1, .3, 2.0), 1.0); caixa("concreto", Vector3(x1 - .75, .34, -65.3), Vector3(1.0, .06, 1.9), 1.3)
+	for p in [Vector3(x0 + 3.6, H - .12, -67.2), Vector3(x1 - 2.2, H - .12, -66.0)]: caixa("curativo", p, Vector3(.12, .06, 1.0), 1.6)
+
 func chao_faz() -> void:
 	for x in range(18, 66, 4):
 		var u := float(x) - ORIGEM.x
 		var cortes: Array = [-92.0, -80.0]                          # entre -92 e -80 corre o rio
-		var j := -132.0
+		var j := -172.0
 		while j < 24.0:
 			var j1 := j + 4.0
 			var partes: Array = [[j, j1]]
 			if j == -52.0: partes = [[-49.0, -48.0]]                    # a vala fica de -52 a -49
 			if j1 <= cortes[0] or j >= cortes[1]:
 				for q in partes:
-					var tex_chao := "folhas" if j1 <= -92.0 or (j >= -84.0 and j1 <= -72.0) else "campo"
+					var tex_chao := "folhas" if (j1 <= -92.0 and j >= -116.0) or (j >= -84.0 and j1 <= -72.0) else "campo"
 					quad(tex_chao, [Vector3(u, 0, q[0]), Vector3(u + 4, 0, q[0]), Vector3(u + 4, 0, q[1]), Vector3(u, 0, q[1])], Vector3.UP, .8 if tex_chao == "campo" else .9)
 			j = j1
 	var z := 3.6
@@ -452,7 +582,7 @@ func chao_faz() -> void:
 			quad("terra", [Vector3(b + s - .17, .095, z1), Vector3(b + s + .17, .095, z1), Vector3(a + s + .17, .095, z), Vector3(a + s - .17, .095, z)], Vector3.UP, .55)
 		z = z1
 func monta() -> void:
-	chao_faz(); ligacao(); portal(); trilha(); vala(); pomar(); ponte_ferro(); casa_verde(); casa_fazenda(); celeiro(9.5, -20.0); trator(Vector3(-5.6,0,-3.4))
+	chao_faz(); ligacao(); portal(); trilha(); vala(); pomar(); ponte_ferro(); casa_verde(); cabana_mata(); porao(); casa_fazenda(); celeiro(9.5, -20.0); trator(Vector3(-5.6,0,-3.4))
 	galho(Vector3(2.8,0,-20.5), Vector3(.06,1,0).normalized(), 5.2, .75, 5)
 	galho(Vector3(-11.0,0,-16), Vector3(-.05,1,.05).normalized(), 4.4, .58, 5)
 	galho(Vector3(17,0,-16), Vector3(.1,1,0).normalized(), 2.2, .22, 4)

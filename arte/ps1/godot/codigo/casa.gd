@@ -10,6 +10,10 @@ var sts := {}
 static func altura(p: Vector2) -> float:
 	if VARANDA.has_point(p): return PISO
 	if p.x >= ESCADA.position.x and p.x <= ESCADA.end.x and p.y >= VARANDA.end.y and p.y <= ESCADA.end.y: return PISO * (ESCADA.end.y - p.y) / ESCADA.size.y
+	for par in [[Fazenda.VARANDA2, Fazenda.ESCADA2, Fazenda.PISO2]]:
+		var v: Rect2 = par[0]; var e: Rect2 = par[1]
+		if v.has_point(p): return par[2]
+		if p.x >= e.position.x and p.x <= e.end.x and p.y >= v.end.y and p.y <= e.end.y: return par[2] * (e.end.y - p.y) / e.size.y
 	return 0.0
 
 func _ready() -> void:

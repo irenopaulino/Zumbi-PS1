@@ -26,6 +26,9 @@ const CAMERAS := [                                                # [onde fica, 
 	[Vector3(36.8, 2.4, -113.0 + 4.6), Vector3(43.0, .5, -112.0), 72.0, Rect2(35.7, -113.0, 9.6, 5.0)],
 	[Vector3(42.0, 2.7, -96.0), Vector3(40.3, 1.6, -109.0), 56.0, Rect2(31.0, -108.0, 22.0, 13.0)],
 	[Vector3(48.0, 3.4, -119.0), Vector3(40.0, 1.0, -113.0), 56.0, Rect2(31.0, -118.0, 22.0, 10.0)],
+	[Vector3(39.0, 2.6, -121.0), Vector3(36.0, 1.4, -134.0), 52.0, Rect2(30.0, -130.0, 14.0, 13.0)],
+	[Vector3(39.6, 2.3, -129.2), Vector3(40.4, 2.35, -138.5), 58.0, Rect2(30.0, -148.0, 22.0, 18.0)],
+	[Vector3(94.5, 2.05, -62.6), Vector3(94.5, .8, -68.0), 64.0, Rect2(89.0, -71.0, 11.0, 9.0)],
 	[Vector3(39.6, 2.4, -29.0), Vector3(40.6, 1.3, -44), 52.0, Rect2(35.0, -46.0, 11.0, 14.0)]]
 const RAIO_HOMEM := .33
 const RAIO_ZUMBI := .32
@@ -197,7 +200,8 @@ func criar_chave() -> void:
 
 # munição e curativos espalhados: [tipo, onde, altura]
 const ITENS := [["municao", Vector2(38.6, -77.5), .0], ["municao", Vector2(43.3, -111.6), .76], ["curativo", Vector2(43.9, -111.3), .76],
-	["municao", Vector2(36.5, -111.6), .53], ["curativo", Vector2(36.5, -110.9), 1.08], ["municao", Vector2(40.6, -111.0), .06]]
+	["municao", Vector2(36.5, -111.6), .53], ["curativo", Vector2(36.5, -110.9), 1.08], ["municao", Vector2(40.6, -111.0), .06],
+	["municao", Vector2(94.4, -69.6), .98], ["curativo", Vector2(94.9, -69.6), .38], ["municao", Vector2(98.2, -64.8), .37]]
 var itens: Array = []
 func criar_itens() -> void:
 	for q in ITENS:
@@ -209,11 +213,24 @@ func achado() -> Node3D:
 		if o.visible and h.p.distance_to(Vector2(o.position.x, o.position.z)) <= .95: return o
 	return null
 
+const PORTA_MATA := Vector2(41.95, -137.4)
+const PE_DA_ESCADA := Vector2(90.75, -63.7)
+func passagem() -> Vector2:                                      # para onde a porta perto leva (zero = nenhuma)
+	if h.p.distance_to(PORTA_MATA) <= .9: return Vector2(91.6, -63.8)
+	if h.p.distance_to(PE_DA_ESCADA) <= .7: return Vector2(PORTA_MATA.x, -136.9)
+	return Vector2.ZERO
+
 func item_perto() -> bool:
+	if passagem() != Vector2.ZERO: return true
 	return (chave.visible and h.p.distance_to(Vector2(chave.position.x,chave.position.z))<=.68) or achado() != null
 
 func pegar_item() -> bool:
 	if not item_perto(): return false
+	var vai := passagem()
+	if vai != Vector2.ZERO:
+		h.p = vai; h.v = Vector2.ZERO; h.empurra = Vector2.ZERO; atual = -1; toca("passo0", 3)
+		h.aviso_texto = "Porão" if vai.x > 80.0 else "Lá fora"; h.aviso_item = 1.25
+		return true
 	var o := achado()
 	if o == null:
 		chave.hide(); h.chave = true; h.aviso_texto = "Chave coletada"
@@ -278,15 +295,20 @@ func anda_corpo(p: Vector2, d: Vector2, raio: float, proprio = null) -> Vector2:
 
 # Quem está do outro lado da beirada da varanda vai primeiro até a escada.
 func rumo(p: Vector2, direto: Vector2) -> Vector2:
-	var eu := Casa.altura(p); var ele := Casa.altura(h.p)
-	var cima := eu >= Casa.PISO - .001; var la := ele >= Casa.PISO - .001
+	var escada := Casa.ESCADA; var piso := Casa.PISO; var borda := Casa.VARANDA.end.y
+	if h.p.x > 20.0:
+		escada = Fazenda.ESCADA2; piso = Fazenda.PISO2; borda = Fazenda.VARANDA2.end.y
+	var cima := Casa.altura(p) >= piso - .001; var la := Casa.altura(h.p) >= piso - .001
 	if cima == la: return direto
-	var meio := Casa.ESCADA.position.x + Casa.ESCADA.size.x / 2
-	var perto := Vector2(meio, 2.35) if la else Vector2(meio, 1.0)
-	if absf(p.x - meio) < .25 and p.y > .9 and p.y < 2.45: perto = Vector2(meio, 1.0) if la else Vector2(meio, 2.45)
+	var meio := escada.position.x + escada.size.x / 2
+	var alto := borda - .45; var baixo := escada.end.y + .25
+	var perto := Vector2(meio, baixo) if la else Vector2(meio, alto)
+	if absf(p.x - meio) < .25 and p.y > alto - .1 and p.y < baixo + .1: perto = Vector2(meio, alto) if la else Vector2(meio, baixo + .1)
 	return perto - p
 func pontos_de_onda() -> Array:
 	if h.p.x < 22.0: return [Vector2(-7.3, 3.4), Vector2(9.9, 2.6), Vector2(-3, 6.5), Vector2(3.0, -4.4)]
+	if h.p.x > 80.0: return []
+	if h.p.y < -120.0: return [Vector2(36.0, -119.0), Vector2(49.0, -133.0), Vector2(32.0, -146.0)]
 	if h.p.y < -94.0: return [Vector2(34.0, -100.0), Vector2(49.0, -101.0), Vector2(34.0, -115.0)]
 	if h.p.y < -52.0: return [Vector2(38.0, -68.0), Vector2(44.0, -66.0)]
 	if h.p.y < -12.0: return [Vector2(40.7, -12.0), Vector2(40.7, -33.0), Vector2(39.5, -43.0)]
@@ -574,7 +596,7 @@ func _physics_process(dt: float) -> void:
 	F.position = Vector3(h.p.x, Casa.altura(h.p), h.p.y); F.rotation.y = h.giro; h.sombra.position = Vector3(h.p.x, Casa.altura(h.p) + .014, h.p.y); F.mat.set_shader_parameter("apaga", .25 if h.dor > .75 else 0.0)
 	fazenda_vive(dt)
 	for z in zumbis.duplicate(): zumbi(z, dt)
-	if comecou and h.morto <= 0: onda -= dt; if onda < 0 and zumbis.filter(func(z): return z.vida > 0 and z.p.distance_to(h.p) < 18.0).size() < 4: onda = 6.0; nasce(pontos_de_onda().filter(func(p): return p.distance_to(h.p) > 5).pick_random())
+	if comecou and h.morto <= 0: onda -= dt; if onda < 0 and zumbis.filter(func(z): return z.vida > 0 and z.p.distance_to(h.p) < 18.0).size() < 4: onda = 6.0; var onde := pontos_de_onda().filter(func(p): return p.distance_to(h.p) > 5); if not onde.is_empty(): nasce(onde.pick_random())
 	for k in range(gotas.size() - 1, -1, -1): var g: Array = gotas[k]; g[1].y -= 9.8 * dt; g[0] += g[1] * dt; g[2] -= dt; var piso := Casa.altura(Vector2(g[0].x, g[0].z)) + .02; if g[0].y < piso: g[0].y = piso; g[1] = Vector3.ZERO
 	gotas = gotas.filter(func(g): return g[2] > 0)
 	for g in fagulhas:

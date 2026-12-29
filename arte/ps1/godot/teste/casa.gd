@@ -92,4 +92,19 @@ func executa() -> void:
 	m.h.p = q
 	m.fazenda_vive(.016)
 	verifica(m.zumbis.size() > 3, "mortos esperam no milharal")
+	# a cabana na mata e o porão
+	for o in m.zumbis: o.p = Vector2(-9, 6)
+	q = anda(m, Vector2(42.75, -108.0), Vector2(42.75, -106.0))
+	for ponto in [Vector2(34.0, -106.5), Vector2(34.0, -115.0), Vector2(36.0, -119.0), Vector2(36.0, -129.0), Vector2(41.95, -133.0)]:
+		q = anda(m, q, ponto)
+		verifica(q.distance_to(ponto) < .25, "trilha da cabana %s" % ponto)
+	q = anda(m, q, Vector2(41.95, -137.4))
+	verifica(Casa.altura(q) == Fazenda.PISO2, "sobe a escada da cabana")
+	m.h.p = q
+	verifica(m.pegar_item() and m.h.p.x > 80.0, "a porta leva ao porão")
+	q = anda(m, m.h.p, Vector2(96.0, -66.0))
+	verifica(q.distance_to(Vector2(96.0, -66.0)) < .3, "anda pelo porão")
+	verifica(anda(m, q, Vector2(96.0, -75.0)).y >= -70.0, "parede do porão")
+	m.h.p = Vector2(90.75, -63.7)
+	verifica(m.pegar_item() and m.h.p.x < 80.0, "a escada volta para fora")
 	quit(erros)
