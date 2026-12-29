@@ -23,6 +23,7 @@ void vertex() {
 	v_nev = clamp((length(v.xyz) - alcance.x) / (alcance.y - alcance.x), 0., 1.) * .96;
 	float w = mix(1., max(p.w, .05), torta); v_uv = vec3(UV * w, w);
 }
+uniform vec3 furo_p[6]; uniform vec3 furo_d[6]; uniform int furos = 0;      // balas que ele levou
 float ruido(vec3 p) {
 	return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453);
 }
@@ -94,6 +95,12 @@ void fragment() {
 			float boca = mancha(p,vec3(.006 * lado,1.585,.145),vec3(.027,.01,.035));
 			cor = mix(cor,cor * vec3(.51,.31,.34), boca * .67);
 		}
+	}
+	for (int i = 0; i < furos; i++) {                  // furo de entrada e saida, roda de sangue e o fio que escorre
+		vec3 a = p - furo_p[i]; float e = dot(a, furo_d[i]); if (abs(e) > .26) continue;
+		vec3 r = a - furo_d[i] * e; float d = length(r) + .009 * sin(p.x * 95. + p.y * 71. + float(i) * 2.) ;
+		float fio = (1. - smoothstep(.006, .016, length(r.xz))) * step(r.y, 0.) * (1. - smoothstep(.07, .19, -r.y));
+		cor = mix(cor, vec3(.17, .022, .024), max((1. - smoothstep(.022, .072, d)) * .92, fio * .85)); cor = mix(cor, vec3(.025, .004, .004), 1. - smoothstep(.012, .021, d));
 	}
 	ALBEDO = mix(cor * v_luz * tom, neblina, v_nev) + vec3(apaga, 0., 0.);
 }

@@ -82,7 +82,7 @@ func testar() -> void:
 	cena._input(drag)
 	verificar(cena.alav==1 and m.h.mirar and m.cruz.x>antes.x,"movimento e mira simultâneos")
 	cena.get_node("Tela").stretch=false
-	for tamanho in [Vector2i(422,195),Vector2i(426,240),Vector2i(195,422)]:
+	for tamanho in [Vector2i(422,195),Vector2i(426,240),Vector2i(320,240)]:
 		m.get_viewport().size=tamanho
 		m.tamanho(Vector2(tamanho))
 			# Percurso pelos quatro enquadramentos originais e volta à fachada.
@@ -93,7 +93,7 @@ func testar() -> void:
 			var ref: Array=Mundo.CAMERAS[passo[1]]
 			var esperado:=Transform3D(Basis.IDENTITY,ref[0]).looking_at(ref[1])
 			var f: float=ref[2]
-			if m.razao<1.4: f=rad_to_deg(2*atan(tan(deg_to_rad(f)/2)*1.4))
+			if m.razao<1.5: f=rad_to_deg(2*atan(tan(deg_to_rad(f)/2)*1.5/m.razao))
 			verificar(m.atual==passo[1] and m.cam.transform.is_equal_approx(esperado) and is_equal_approx(m.cam.fov,f),"câmera original %d em %s"%[passo[1],tamanho])
 	cena.queue_free()
 	await process_frame

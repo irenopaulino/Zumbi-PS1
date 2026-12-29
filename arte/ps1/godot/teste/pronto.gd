@@ -24,8 +24,8 @@ func executa() -> void:
 		if q.distance_to(Vector2(194.0, -20.0)) < .2: break
 	verifica(q.distance_to(Vector2(194.0, -20.0)) < .25, "caminho livre até a casa")
 	verifica(vistas.size() == 3, "três câmeras"); verifica(dentro, "herói sempre no quadro")
-	# estrada até o celeiro e porta dos fundos, com o celular deitado e em pé
-	for lado in [Vector2i(1280, 592), Vector2i(390, 844)]:
+	# estrada até o celeiro e porta dos fundos, com o celular deitado e em tablet
+	for lado in [Vector2i(1280, 592), Vector2i(1024, 768)]:
 		m.tamanho(Vector2(lado)); var rota := [Vector2(199.0, -8.0), Vector2(200.4, -13.6), Vector2(203.4, -17.6), Vector2(207.2, -20.6), Pronto.FUNDOS, Vector2(207.2, -20.6), Vector2(210.6, -25.5), Vector2(213.2, -32.0), Vector2(215.2, -37.4)]
 		q = rota[0]; var chegou := true; var cortes := 0; var passos := 0; m.atual = -1; m.pronto.qual = -1; vistas = {}
 		for a: Vector2 in rota.slice(1):

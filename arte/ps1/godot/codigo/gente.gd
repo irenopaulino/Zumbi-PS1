@@ -543,9 +543,18 @@ func balanca(dt: float) -> void:
 		t.p = a + z.normalized() * t.l; t.p.y = maxf(t.p.y, .02); t.v = (t.v + (t.p - antes) / dt) * .5; t.v = t.v.limit_length(2.0)
 		var d: Vector3 = (G.inverse() * (I * (t.p - a))).normalized(); esq.set_bone_pose_rotation(t.o, Quaternion(t.d.normalized(), d))
 
+# ---------- furo de bala: fica preso no corpo, no lugar certo, até o fim
+var furo_p := []; var furo_d := []
+func fura(p: Vector3, d: Vector3, o: int) -> void:
+	var I := global_transform.affine_inverse(); var G: Quaternion = (ggiro[o] as Quaternion).inverse()
+	furo_p.append(lugar[o] + G * (I * p - (gpos[o] as Vector3))); furo_d.append((G * (I.basis * d)).normalized())
+	if furo_p.size() > 6: furo_p.pop_front(); furo_d.pop_front()
+	var P := furo_p.duplicate(); var D := furo_d.duplicate(); while P.size() < 6: P.append(Vector3.ZERO); D.append(Vector3.ZERO)
+	for mt: ShaderMaterial in Dentro.pinturas(self): mt.set_shader_parameter("furo_p", P); mt.set_shader_parameter("furo_d", D); mt.set_shader_parameter("furos", furo_p.size())
+
 # ---------- morte articulada: uma única cadeia de ossos, sem juntas soltas.
 var morto := false; var solta := 0.0; var caiu := false
-var morte_origem := Vector3.ZERO; var morte_pose := []; var morte_dir := Vector3.BACK; var morte_forca := 0.0; var morte_tempo := 1.0; var morte_lado := 1.0
+var morte_origem := Vector3.ZERO; var morte_pose := []; var morte_dir := Vector3.BACK; var morte_forca := 0.0; var morte_tempo := 1.0; var morte_lado := 1.0; var morte_jeito := 0
 const PONTA := {MAO_D: 17, MAO_E: 18, PE_D: 19, PE_E: 20, CABECA: 21}
 const GROSSO := [.12,.12,.14,.08,.105,.065,.06,.05,.065,.06,.05,.10,.065,.065,.10,.065,.065]
 func descanso(k: int) -> Vector3: return lugar[k] if k < 17 else {17:lugar[MAO_D]+(lugar[MAO_D]-lugar[ANTE_D]).normalized()*.14,18:lugar[MAO_E]+(lugar[MAO_E]-lugar[ANTE_E]).normalized()*.14,19:lugar[PE_D]+Vector3(-.02,-.05,.15),20:lugar[PE_E]+Vector3(.02,-.05,.15),21:lugar[CABECA]+Vector3(0,.14,.01)}[k]
@@ -556,48 +565,57 @@ func morre(d: Vector3, f: float, osso := PEITO) -> void:
 	var l := global_transform.basis.inverse()*d; l.y = 0
 	morte_dir = l.normalized() if l.length_squared()>.001 else Vector3.BACK
 	morte_forca = clampf(f,0.9,3.4)
-	morte_tempo = 1.05 if variante_zumbi>=0 else 1.28
+	# o lugar do tiro manda na queda: cabeça apaga e desaba; perna vai de joelhos e de cara; tronco é jogado para trás
+	morte_jeito = 1 if osso==CABECA else 2 if osso>=COXA_D else 0
+	if morte_jeito==2: morte_dir=Vector3.BACK
+	morte_tempo = [.98,1.12,1.25][morte_jeito] if variante_zumbi>=0 else 1.28
 	morte_lado = -1.0 if morte_dir.x<0 else 1.0
 	fase_soco=-1; fase_mordida=-1; contato_soco=Vector3.INF; contato_mordida=Vector3.INF
 func cede(dt: float) -> void:
 	if solta>=morte_tempo: return
 	solta = minf(morte_tempo,solta+dt)
 	var t := solta/morte_tempo
-	var c := smoothstep(.06,.55,t)
-	var tombo := smoothstep(.19,.88,t)
-	var relaxa := smoothstep(.68,1.0,t)
+	var c := smoothstep(0.0,.30,t)
+	var bate: float=[.60,.70,.72][morte_jeito]                       # quando o tronco chega no chão
+	var cai: float=clampf((t-[0.0,.14,.26][morte_jeito])/(bate-[0.0,.14,.26][morte_jeito]),0,1)
+	var tombo: float=lerpf(cai*cai,cai,.30 if morte_jeito==0 else .08)      # tomba como um mastro: começa devagar e acelera
+	var relaxa := smoothstep(bate,1.0,t)
+	var dobra: float=[.35,1.0,1.25][morte_jeito]*smoothstep(0.0,[.25,.30,.24][morte_jeito],t)*(1.0-relaxa)
+	var baque_: float=sin(clampf((t-bate)/.16,0,1)*PI)                 # quica de leve ao bater
+	var chicote := sin(minf(1,solta/.07)*PI/2)*exp(-solta*4.5)         # o tranco da bala, na hora
 	var eixo := Vector3.UP.cross(morte_dir).normalized()
 	var queda := Quaternion(eixo,deg_to_rad(87.0)*tombo)
+	var voo := sin(clampf(t/bate,0,1)*PI)
 	for o in 17:
 		var fim := Quaternion.IDENTITY
 		match o:
-			BARRIGA: fim=Quaternion.from_euler(Vector3(.10,0,.08*morte_lado))
-			PEITO: fim=Quaternion.from_euler(Vector3(.08,0,-.06*morte_lado))
+			BARRIGA: fim=Quaternion(eixo,(.30 if morte_jeito==0 else .05)*chicote)*Quaternion.from_euler(Vector3(.10+.30*dobra*(1-tombo),0,.08*morte_lado))
+			PEITO: fim=Quaternion(eixo,(.45 if morte_jeito==0 else .10)*chicote)*Quaternion.from_euler(Vector3(.08+.22*dobra*(1-tombo),0,-.06*morte_lado))
 			PESCOCO: fim=Quaternion.from_euler(Vector3(.10,.06*morte_lado,0))
-			CABECA: fim=Quaternion.from_euler(Vector3(.12,.14*morte_lado,.10*morte_lado))
+			CABECA: fim=Quaternion(eixo,(.75 if morte_jeito==1 else -.35)*chicote)*Quaternion.from_euler(Vector3(.12+.25*voo-.22*baque_,.14*morte_lado,.10*morte_lado))
 			COXA_D,COXA_E:
-				fim=Quaternion.from_euler(Vector3(-.55*(1.0-relaxa)+(-.09 if o==COXA_D else -.16),0,.055 if o==COXA_D else -.055))
+				fim=Quaternion.from_euler(Vector3((-.80 if morte_jeito!=2 else -.10)*dobra*(1.0 if (o==COXA_D)==(morte_lado<0) else .72)+(-.09 if o==COXA_D else -.16),0,.055 if o==COXA_D else -.055))
 			CANELA_D,CANELA_E:
-				fim=Quaternion.from_euler(Vector3(.85*(1.0-relaxa)+(.15 if o==CANELA_D else .24),0,0))
+				fim=Quaternion.from_euler(Vector3(1.45*dobra*(1.0 if (o==CANELA_D)==(morte_lado<0) else .80)+(.15 if o==CANELA_D else .24),0,0))
 			BRACO_D,BRACO_E:
-				fim=Quaternion.from_euler(Vector3(-.18,0,(-.22 if o==BRACO_D else .22)))
+				fim=Quaternion.from_euler(Vector3(-.18-(.95 if morte_jeito==0 else .35)*voo,0,(-.22 if o==BRACO_D else .22)*(1+voo)))
 			ANTE_D,ANTE_E:
-				fim=Quaternion.from_euler(Vector3(-.22,0,0))
+				fim=Quaternion.from_euler(Vector3(-.22-.35*voo-.25*baque_,0,0))
 		if o==PELVE: fim=queda
-		q[o]=(morte_pose[o] as Quaternion).slerp(fim,c if o!=PELVE else smoothstep(.02,.75,t)).normalized()
-	raiz=morte_origem+morte_dir*(.24+.12*morte_forca)*tombo
-	raiz.y=lerpf(morte_origem.y,.17,smoothstep(.14,.86,t))
+		q[o]=(morte_pose[o] as Quaternion).slerp(fim,c if o!=PELVE else smoothstep(.0,.35,t)).normalized()
+	# o pé fica apoiado e o corpo gira em volta dele; o tiro no tronco ainda arrasta um pouco
+	raiz=morte_origem+morte_dir*(([.62,.30,.55][morte_jeito] as float)*sin(deg_to_rad(87.0)*tombo)+(.07*morte_forca*smoothstep(0,bate,t) if morte_jeito==0 else 0.0))
 	soma_ossos()
 	# Primeiro deixe o tronco assentar. Depois acomode braços e pernas
 	# ao chão com IK (em vez de elevar todo o cadáver sobre uma mão).
-	if t>.55:
+	if t>bate-.06:
 		var torso := 10.0
 		for o in [PELVE,BARRIGA,PEITO,PESCOCO,CABECA,BRACO_D,BRACO_E,COXA_D,COXA_E]:
 			torso=minf(torso,gpos[o].y-GROSSO[o])
-		raiz.y-=torso*smoothstep(.55,.90,t) if torso>0 else torso
+		raiz.y-=torso*smoothstep(bate-.06,bate+.12,t) if torso>0 else torso
 		fixo=q.duplicate()
 		var lateral := Vector3(morte_dir.z,0,-morte_dir.x)
-		var k := smoothstep(.55,.92,t)
+		var k := smoothstep(bate-.06,bate+.24,t)
 		for l: int in [-1,1]:
 			var osso := BRACO_D if l<0 else BRACO_E
 			var ombro := onde(osso)
@@ -605,18 +623,25 @@ func cede(dt: float) -> void:
 			mao.y=.15
 			braco(l,mao,lateral*float(l)+Vector3.UP*.35,Quaternion.IDENTITY,k)
 			var quadril := onde(COXA_D if l<0 else COXA_E)
-			var pe := quadril-morte_dir*.72+lateral*float(l)*.10
+			var pe := quadril-morte_dir*(.72 if morte_jeito!=2 else .84)+lateral*float(l)*.10
+			var frente: Vector3=ggiro[PELVE]*Vector3.BACK      # o joelho só dobra para a frente do corpo
+			if frente.y<.2: frente=lateral*float(l)+Vector3.UP*.1
 			pe.y=.075
-			perna(l,pe,Vector3.UP,Quaternion.IDENTITY,k)
+			perna(l,pe,frente,Quaternion.IDENTITY,k)
 		q=fixo.duplicate(); soma_ossos()
-	var menor := 10.0
-	for o in 17: menor=minf(menor,gpos[o].y-GROSSO[o])
+	var menor := 10.0; var tronco := 10.0
+	for o in 17:
+		menor=minf(menor,gpos[o].y-GROSSO[o])
+		if o not in [BRACO_D,ANTE_D,MAO_D,BRACO_E,ANTE_E,MAO_E]: tronco=minf(tronco,gpos[o].y-GROSSO[o])
 	for o in PONTA:
 		var ponta: Vector3=gpos[o]+ggiro[o]*(descanso(PONTA[o])-lugar[o])
 		menor=minf(menor,ponta.y-.055)
+		if o not in [MAO_D,MAO_E]: tronco=minf(tronco,ponta.y-.055)
+	menor=lerpf(tronco,menor,smoothstep(bate,bate+.2,t))              # enquanto cai, mão no chão não segura o corpo no ar
 	if menor<0: raiz.y-=menor
-	elif t>.78: raiz.y-=menor*smoothstep(.78,.98,t)
-	if t>=.83: caiu=true
+	else: raiz.y-=menor*smoothstep(0.0,.10,t)      # nunca flutua: sempre tem alguma parte no chão
+	raiz.y+=.035*baque_
+	if t>=bate: caiu=true
 
 ## Leva os ossos para a pose pedida: emenda com o movimento anterior sem parar, soma a física e só então firma a arma.
 func aplica(dt: float) -> void:

@@ -106,6 +106,7 @@ func muda(para: int, chega := Vector2.ZERO, giro := 0.0) -> void:
 		m.caixas.append(AABB(Vector3(c[0] + o.x, c[1], c[2]), Vector3(c[3], c[4], c[5])))
 		if c[1] < 1.0 and c[1] + c[4] > .2: m.barreira.append(Rect2(c[0] + o.x, c[2], c[3], c[5]))
 	m.caixas.append_array(paredes(sala))
+	m.marcas.prepara()
 	m.h.p = o + chega; m.h.giro = giro; m.h.v = Vector2.ZERO; m.h.empurra = Vector2.ZERO; m.h.mirar = false; m.atual = -1; m.zumbis = []
 	if guardados.has(sala):
 		for z in guardados[sala]:
@@ -126,7 +127,7 @@ func sai(por: int) -> void:
 	m.h.p = fora.p if por != -2 else Pronto.FUNDOS if m.no_pronto else FUNDOS; m.h.giro = (PI / 2 if m.no_pronto else PI) if por == -2 else 0.0; m.h.v = Vector2.ZERO; m.h.empurra = Vector2.ZERO; m.atual = -1
 	for z in m.zumbis: z.g.visible = true; z.sombra.visible = true
 	despe(m.homem); mudou.emit(); m.camera(0.0)
-func devolve() -> void: ceu_escuro(false); m.barreira = fora.barreira; m.caixas = fora.caixas; m.redondos = fora.redondos; m.zumbis = fora.zumbis
+func devolve() -> void: ceu_escuro(false); m.barreira = fora.barreira; m.caixas = fora.caixas; m.redondos = fora.redondos; m.zumbis = fora.zumbis; m.marcas.prepara()
 # Morreu lá dentro: volta para a porta da sala com o que já tinha achado; os zumbis daquele cômodo voltam.
 func anota() -> void: guarda = {tiros = m.h.tiros, reserva = m.h.reserva, arma = m.h.get("arma", 0), outra = m.h.get("outra", []).duplicate(), chave = m.h.get("chave", false)}
 func antes_de_renascer() -> bool:
@@ -143,7 +144,7 @@ func recomeca() -> void:                                           # jogo novo: 
 	guardados = {}; tirados = {}; hora = 11.0; minuto = 38.0; viu_corrente = false; guarda = {}
 
 # ---------- pele e luz de quem anda lá dentro
-func pinturas(g: Gente) -> Array:
+static func pinturas(g: Gente) -> Array:
 	var L := []
 	for o in g.esq.find_children("*", "MeshInstance3D", true, false):
 		if o.material_override is ShaderMaterial: L.append(o.material_override)

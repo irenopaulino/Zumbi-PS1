@@ -8,7 +8,7 @@ func teste():
 	c.mundo.toque=true
 	c.mundo.h.mirar=true
 	c.mundo.h.tiros=5
-	for tamanho in [Vector2(320,568),Vector2(390,844),Vector2(844,390),Vector2(800,600),Vector2(2340,1080),Vector2(720,720)]:
+	for tamanho in [Vector2(568,320),Vector2(844,390),Vector2(800,600),Vector2(2340,1080),Vector2(720,720)]:
 		c.size=tamanho
 		c.tamanho()
 		var tiro:Rect2=c.area("atira")

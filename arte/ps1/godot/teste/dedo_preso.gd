@@ -17,7 +17,12 @@ func executa() -> void:
 	m.dentro.fecha(); P.alav = -1; P.dono_acao = -1; P.botoes_pressionados.clear(); m.h.soco = 0.0
 	dedo(P, 0, alav, true); m.troca_mira(); dedo(P, 2, Vector2(640, 200), true); P._notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
 	verifica(P.alav == -1 and P.dedo == -1, "saiu do jogo com o dedo na tela: nada fica preso")
-	P.alav = -1; P.dedo = -1; m.h.mirar = false
+	P.alav = -1; P.dedo = -1; m.h.mirar = false; m.h.soco = 0.0
+	# em pé: o jogo para e só pede para virar; deitado de novo, continua de onde estava
+	P._notification(Node.NOTIFICATION_APPLICATION_FOCUS_IN); dedo(P, 0, P.area("alavanca").get_center(), true); P.anchor_right = 0; P.anchor_bottom = 0; P.size = Vector2(390, 844); P.tamanho(); var antes_t := m.tempo; for k in 20: await physics_frame
+	dedo(P, 4, Vector2(200, 700), true); verifica(P.em_pe and m.tempo == antes_t and P.alav == -1 and P.botoes_pressionados.is_empty(), "em pé o jogo para e os dedos soltam")
+	P.size = Vector2(1280, 592); P.tamanho(); for k in 20: await physics_frame
+	verifica(not P.em_pe and m.tempo > antes_t, "deitado de novo, o jogo continua")
 	for z in m.zumbis: z.g.queue_free(); z.sombra.queue_free()
 	m.zumbis = []
 	for mirando in [false, true]:

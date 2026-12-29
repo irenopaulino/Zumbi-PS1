@@ -73,10 +73,9 @@ var qual := -1; var desvio := 0.0; var volta := 0.0
 ## Desliza até 55 cm com ele e vira só o que precisa para não perder o homem. Mirando, fica parada.
 func segue(cam: Camera3D, n: int, h: Vector2, dt: float, mirando: bool, largo: float) -> void:
 	if mirando and n == qual: return
-	var em_pe := largo < 1.0
 	var q: Array = CAMERAS[n]; var lado := (q[1] - q[0] as Vector3).cross(Vector3.UP).normalized(); var r: Rect2 = q[3]
 	var quer := clampf(Vector2(lado.x, lado.z).dot(h - r.get_center()) * .10, -.55, .55); var gira := 0.0
-	var a := Vector2(q[1].x - q[0].x, q[1].z - q[0].z).angle_to(h - Vector2(q[0].x, q[0].z) - Vector2(lado.x, lado.z) * quer); var folga := 0.0 if em_pe else atan(tan(deg_to_rad(ABERTURA) / 2) * largo) - .17; gira = -signf(a) * minf(.62, maxf(0, absf(a) - folga))
+	var a := Vector2(q[1].x - q[0].x, q[1].z - q[0].z).angle_to(h - Vector2(q[0].x, q[0].z) - Vector2(lado.x, lado.z) * quer); var folga := atan(tan(deg_to_rad(ABERTURA) / 2) * maxf(largo, Mundo.LARGO_MINIMO)) - .17; gira = -signf(a) * minf(.62, maxf(0, absf(a) - folga))
 	if n != qual: qual = n; desvio = quer; volta = gira
 	desvio = lerpf(desvio, quer, 1 - exp(-3 * dt)); volta = lerpf(volta, gira, 1 - exp(-4 * dt))
 	for f in SERRA: partes[f].rotation.y = desvio * SERRA[f] / .55

@@ -5,14 +5,21 @@ var ponto := 3; var fator := 3; var ui := 1.0; var alav := -1; var alav_v := Vec
 func _ready() -> void:
 	fonte.antialiasing = TextServer.FONT_ANTIALIASING_NONE; fonte.hinting = TextServer.HINTING_NONE; fonte.subpixel_positioning = TextServer.SUBPIXEL_POSITIONING_DISABLED
 	mundo.toque = DisplayServer.is_touchscreen_available() and OS.has_feature("mobile") or OS.has_feature("web_android") or OS.has_feature("web_ios"); mundo.morreu.connect(func(n): fim = n); get_viewport().size_changed.connect(tamanho); mundo.dentro.mudou.connect(tamanho); tamanho(); prepara_tela_web(); $Painel.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR; $Painel.draw.connect(desenha)
-func tamanho() -> void: ponto = maxi(1, roundi(minf(size.y, size.x * .75) / 240)); fator = maxi(1, roundi(minf(size.y, size.x * .75)  / 240.0)) if mundo.no_pronto else ponto; dentro_da_casa(); $Tela.stretch_shrink = fator; ui = maxf(1, minf(size.x, size.y) / 400.0 if mundo.toque else size.y / 720.0); mundo.tamanho((size / fator).ceil()); sincroniza_tela_web()
+## O jogo é só deitado. Em pé ele para, solta os dedos e pede para virar.
+var em_pe := false
+func tamanho() -> void:
+	em_pe = size.y > size.x
+	mundo.process_mode = Node.PROCESS_MODE_DISABLED if em_pe else Node.PROCESS_MODE_INHERIT
+	$Tela.visible = not em_pe
+	if em_pe: larga_dedos(); sincroniza_tela_web(); return
+	ponto = maxi(1, roundi(size.y / 240)); fator = ponto; dentro_da_casa(); $Tela.stretch_shrink = fator; ui = maxf(1, size.y / 400.0 if mundo.toque else size.y / 720.0); mundo.tamanho((size / fator).ceil()); sincroniza_tela_web()
 var la := false; var filtro_fora: Material; var filtro_dentro: ShaderMaterial
 func dentro_da_casa() -> void:                                   # la dentro: quadro mais fino e saida de video de console
 	la = mundo.no_pronto or (mundo.dentro != null and mundo.dentro.ativo())   # a fazenda nova e a casa
 	if filtro_fora == null: filtro_fora = $Tela.material
 	if la:
 		if filtro_dentro == null: filtro_dentro = ShaderMaterial.new(); filtro_dentro.shader = load("res://codigo/video.gdshader")
-		fator = maxi(1, roundi(minf(size.y, size.x * .75) / 430.0))
+		fator = maxi(1, roundi(size.y / 430.0))
 	$Tela.material = filtro_dentro if la else filtro_fora; $Tela.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR if la else CanvasItem.TEXTURE_FILTER_PARENT_NODE
 func gi() -> float: return maxf(.8, minf(size.x / 440, size.y / 330))
 var botoes_pressionados := {}
@@ -63,18 +70,20 @@ func prepara_tela_web() -> void:
 	JavaScriptBridge.eval("""
 	(() => {
 		const canvas=document.querySelector('canvas');
+		const deita=()=>{try{const p=screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape');if(p)p.catch(()=>{});}catch(e){}};
+		const vira=()=>{const d=document.documentElement;if(document.fullscreenElement||!d.requestFullscreen)deita();else d.requestFullscreen().then(deita).catch(()=>{});};
 		const toggle=()=>{
 			const active=document.fullscreenElement || document.webkitFullscreenElement;
 			const el=active?document:document.documentElement;
 			const fn=active?(document.exitFullscreen||document.webkitExitFullscreen):(el.requestFullscreen||el.webkitRequestFullscreen);
-			try { Promise.resolve(fn.call(el)).catch(()=>window.retornoJogo('erro')); }
+			try { Promise.resolve(fn.call(el)).then(()=>{if(!active)deita();}).catch(()=>window.retornoJogo('erro')); }
 			catch(e){ window.retornoJogo('erro'); }
 		};
-		const buttons=['Tela cheia','Jogar em tela cheia'].map((label,i)=>{
+		const buttons=['Tela cheia','Jogar em tela cheia','Virar para deitado'].map((label,i)=>{
 			const b=document.createElement('button');
 			b.setAttribute('aria-label',label);
 			b.style.cssText='position:fixed;z-index:9999;background:transparent;border:0;padding:0;touch-action:manipulation;cursor:pointer';
-			b.onclick=e=>{toggle();if(i)window.retornoJogo('play',e.pointerType==='touch'||matchMedia('(pointer:coarse)').matches);canvas.focus();};
+			b.onclick=e=>{if(i===2){vira();return;}toggle();if(i)window.retornoJogo('play',e.pointerType==='touch'||matchMedia('(pointer:coarse)').matches);canvas.focus();};
 			document.body.appendChild(b);
 			return b;
 		});
@@ -91,6 +100,7 @@ func prepara_tela_web() -> void:
 	sincroniza_tela_web()
 func sincroniza_tela_web() -> void:
 	if not tela_web_pronta or size.x<=0 or size.y<=0: return
+	if em_pe: JavaScriptBridge.eval("window.layoutJogo([null,null,%s])" % ("[0,0,1,1]" if mundo.toque else "null"),true); return
 	var areas := []
 	for nome in (["cheia"] if mundo.comecou else ["cheia","abre_cheia"]):
 		var r:=area(nome)
@@ -124,10 +134,12 @@ func avaliar_acao(soltar:=false,cancelar:=false) -> void:
 			mundo.soca()
 	if soltar or cancelar: dono_acao=-1
 
+func larga_dedos() -> void:
+	dono_acao=-1; alav=-1; alav_v=Vector2.ZERO; fundo_alav=false; dedo=-1; baixar=false; firme=false
+	botoes_pressionados.clear()
 func _notification(what: int) -> void:
 	if what==NOTIFICATION_APPLICATION_FOCUS_OUT:
-		dono_acao=-1; alav=-1; alav_v=Vector2.ZERO; fundo_alav=false; dedo=-1; baixar=false; firme=false
-		botoes_pressionados.clear()
+		larga_dedos()
 
 var rato := Vector2.INF
 func mira_rato() -> void:                                        # no PC a cruz é o próprio mouse
@@ -180,6 +192,7 @@ func solta_dedo(e: InputEventScreenTouch) -> void:                # vale sempre,
 	botoes_pressionados.erase(e.index)
 func _input(e: InputEvent) -> void:
 	if e is InputEventScreenTouch and not e.pressed: solta_dedo(e)
+	if em_pe: return
 	if mundo.comecou and fim < 0 and not mundo.dentro.ver.is_empty(): le_quadro(e); return
 	if e is InputEventKey and not e.pressed and e.physical_keycode==KEY_E and dono_acao==-2:
 		avaliar_acao(true)
@@ -215,7 +228,7 @@ func _input(e: InputEvent) -> void:
 			if firme and e.position.distance_to(toque_mira)<area("atira").size.x*.16: return
 			baixar=false; firme=false
 			# dedo devagar escolhe a parte do corpo; dedo rápido vira para o outro lado
-			var agora: int = relogio_teste if teste and relogio_teste > 0 else Time.get_ticks_msec(); var passo := maxf(4, agora - hora_dedo); hora_dedo = agora; var pontos: float = e.relative.length() / (minf(size.x, size.y) / 390.0)
+			var agora: int = relogio_teste if teste and relogio_teste > 0 else Time.get_ticks_msec(); var passo := maxf(4, agora - hora_dedo); hora_dedo = agora; var pontos: float = e.relative.length() / (size.y / 390.0)
 			mundo.arrasta_cruz(e.relative / fator * (dedo_fino + minf(2.1 - dedo_fino, pontos / passo * 1.5)))
 func clique(p: Vector2, i: int) -> void:
 	if area("cheia").has_point(p): tela_cheia(); return
@@ -341,7 +354,14 @@ func botao_acao(n:String,h:Dictionary)->void:
 	p.draw_texture_rect(icone,Rect2(c-d/2,d),false,cor)
 	if n=="recarrega" and h.rec>0:
 		p.draw_arc(c,r-3,-PI*.5,-PI*.5+TAU*(1-h.rec/mundo.demora()),48,Color("d3b48a"),3.0,true)
+func pede_virar() -> void:
+	var P := $Painel; var c := size / 2; var t := size.x * .13; P.draw_rect(Rect2(Vector2.ZERO, size), Color("17141f"))
+	for q in [[Vector2(t, t * 1.9), Vector2(-t * 1.5, 0), "6f6a62"], [Vector2(t * 1.9, t), Vector2(t * 1.1, 0), "d3dcc0"]]:      # em pé, apagado; deitado, aceso
+		var r := Rect2(c + q[1] - q[0] / 2 - Vector2(0, t * 1.9), q[0]); P.draw_rect(r, Color(q[2]), false, t * .09); P.draw_circle(r.get_center() + (Vector2(0, t * .72) if q[0].y > q[0].x else Vector2(t * .72, 0)), t * .07, Color(q[2]))
+	var s := 16 * maxi(1, roundi(size.x / 260.0)); var L := ["Vire o celular", "O jogo é só deitado"] if mundo.toque else ["Alargue a janela", "O jogo é só deitado"]
+	for i in 2: var w := fonte.get_string_size(L[i], 0, -1, s).x; P.draw_string(fonte, (c + Vector2(-w / 2, s * (1.2 + i * 1.6))).round(), L[i], 0, -1, s, Color("d3dcc0" if i == 0 else "d3b48a"))
 func desenha() -> void:
+	if em_pe: pede_virar(); return
 	var P := $Painel; var k := float(ponto); var h: Dictionary = mundo.h; var z := (3.1 if mundo.toque else 2.2) * ui; var c := area("som").get_center()
 	for nome in ["som","cheia"]:
 		var r := area(nome)
@@ -360,8 +380,8 @@ func desenha() -> void:
 	if h.get("arma", 0) == 1: for i in 5: P.draw_rect(Rect2((8 + i * 8) * k, 18 * k, 7 * k, 9 * k), Color("17141f")); P.draw_rect(Rect2((9 + i * 8) * k, 19 * k, 5 * k, 5 * k), Color("9a3a30" if i < cheio else "333a3c")); P.draw_rect(Rect2((9 + i * 8) * k, 24 * k, 5 * k, 2 * k), Color("d3a85a" if i < cheio else "333a3c"))
 	else: for i in 12: P.draw_rect(Rect2((8 + i * 4) * k, 18 * k, 4 * k, 9 * k), Color("17141f")); P.draw_rect(Rect2((9 + i * 4) * k, 19 * k, 2 * k, 7 * k), Color("d3b48a" if i < cheio else "333a3c"))
 	texto(str(h.reserva), Vector2(70 * k, 27 * k))
-	if mundo.comecou and fim < 0: var meta := mundo.laco.objetivo(); if meta != "": var tam := 16 * maxi(1, roundi(17 * ui / 16.0)); var larg := fonte.get_string_size(meta, 0, -1, tam).x; var yy := 20 * ui if size.x > size.y else area("som").end.y + 14 * ui; P.draw_rect(Rect2((size.x - larg) * .5 - 8 * ui, yy - tam * .6, larg + 16 * ui, tam * 1.2), Color(.09, .08, .12, .75)); texto(meta, Vector2(size.x * .5, yy), "f0dcae")
-	if mundo.h.get("aviso_item",0.0)>0: texto(h.get("aviso_texto",""),Vector2(size.x*.5,45*ui if size.x>size.y else area("som").end.y+40*ui))
+	if mundo.comecou and fim < 0: var meta := mundo.laco.objetivo(); if meta != "": var tam := 16 * maxi(1, roundi(17 * ui / 16.0)); var larg := fonte.get_string_size(meta, 0, -1, tam).x; var yy := 20 * ui; P.draw_rect(Rect2((size.x - larg) * .5 - 8 * ui, yy - tam * .6, larg + 16 * ui, tam * 1.2), Color(.09, .08, .12, .75)); texto(meta, Vector2(size.x * .5, yy), "f0dcae")
+	if mundo.h.get("aviso_item",0.0)>0: texto(h.get("aviso_texto",""),Vector2(size.x*.5,45*ui))
 	if mundo.toque and fim < 0:
 		var q := area("alavanca"); var centro := q.get_center(); var raio := q.size.x*.5
 		P.draw_circle(centro,raio,Color("17141f",.29),true,-1,true)
