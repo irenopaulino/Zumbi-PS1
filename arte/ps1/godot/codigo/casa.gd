@@ -51,11 +51,11 @@ func caixa(t: String, c: Vector3, sz: Vector3, cor := 1.0, rot := 0.0, deita := 
 	quad(t, [v.call(-1,1,-1), v.call(-1,1,1), v.call(-1,-1,1), v.call(-1,-1,-1)], B * Vector3(-1,0,0), cor * .85, deita)
 	quad(t, [v.call(-1,1,-1), v.call(1,1,-1), v.call(1,1,1), v.call(-1,1,1)], B * Vector3(0,1,0), cor, deita)
 # viga inclinada entre dois pontos
-func viga(a: Vector3, b: Vector3, g: Vector2) -> void:
+func viga(a: Vector3, b: Vector3, g: Vector2, t := "escura") -> void:
 	var z := (b - a).normalized(); var x := Vector3.UP.cross(z).normalized() * g.x / 2; var y := z.cross(x).normalized() * g.y / 2
 	for k in [[x, y], [y, -x], [-x, -y], [-y, x]]:
 		var n: Vector3 = k[0]; var l: Vector3 = k[1]
-		quad("escura", [a + n + l, b + n + l, b + n - l, a + n - l], n.normalized(), .95, true)
+		quad(t, [a + n + l, b + n + l, b + n - l, a + n - l], n.normalized(), .95, true)
 var RT := RandomNumberGenerator.new()
 # tabuas sobrepostas: cada uma sai da parede na borda de baixo
 func forra(o: Vector3, dir: Vector3, nrm: Vector3, larg: float, de: float, ate: float, cor: float, empena := false) -> void:

@@ -9,7 +9,7 @@ func verifica(ok: bool, nome: String) -> void:
 func _initialize() -> void:
 	call_deferred("executa")
 func anda(m: Mundo, p: Vector2, ate: Vector2) -> Vector2:
-	for i in 400:
+	for i in 900:
 		var d := ate - p
 		if d.length() < .06: break
 		p = m.anda_corpo(p, d.limit_length(.05), Mundo.RAIO_HOMEM)
@@ -47,4 +47,49 @@ func executa() -> void:
 		if z.distance_to(m.h.p) < .9: break
 		z = m.anda_corpo(z, m.rumo(z, m.h.p - z).limit_length(.03), Mundo.RAIO_ZUMBI)
 	verifica(z.distance_to(m.h.p) < 1.0 and Casa.altura(z) == Casa.PISO, "zumbi sobe pela escada")
+	# do fim da estrada até o fim da trilha, passando pelo portão
+	for o in m.zumbis: o.p = Vector2(-9, 6)
+	var q := anda(m, Vector2(14.0, 3.8), Vector2(20.0, 3.8))
+	verifica(q.x < 16.9, "portão fechado barra a passagem")
+	for i in 120:
+		m.h.p = q
+		m.fazenda_vive(1.0 / 60.0)
+	q = anda(m, q, Vector2(20.0, 3.8))
+	verifica(q.x > 19.5, "portão abre e dá passagem")
+	for ponto in [Vector2(36.5, 3.6), Vector2(36.0, -7.0), Vector2(40.7, -10.0), Vector2(40.7, -19.0)]:
+		q = anda(m, q, ponto)
+		verifica(q.distance_to(ponto) < .2, "caminho livre até %s" % ponto)
+	for i in range(1, 25):
+		q = anda(m, q, Vector2(36.0 + m.faz.trilha_x(-19.0 - i), -19.0 - i))
+	verifica(q.y < -42.0, "trilha leva até o fim da mata")
+	q = anda(m, q, Vector2(36.0 + m.faz.ponte_x(), -48.0))
+	var antes := q
+	q = anda(m, q, Vector2(38.0, -51.0))
+	verifica(q.y > -49.0 or absf(q.x - antes.x) < .6, "não cai na vala")
+	q = anda(m, antes, Vector2(36.0 + m.faz.ponte_x(), -53.5))
+	verifica(q.y < -53.0, "atravessa pela tábua")
+	q = anda(m, q, Vector2(36.0 + m.faz.ponte_x() - 2.0, -66.0))
+	verifica(q.y < -65.0, "segue pelo pomar")
+	var rx := 36.0 + m.faz.rio_x()
+	q = anda(m, q, Vector2(rx, -78.5))
+	var na_ponte := anda(m, q, Vector2(rx, -86.0))
+	verifica(na_ponte.y < -85.5, "entra na ponte")
+	verifica(absf(anda(m, na_ponte, Vector2(rx + 5.0, -86.0)).x - rx) < 1.0, "não cai no rio")
+	q = anda(m, na_ponte, Vector2(rx, -96.0))
+	verifica(q.y < -95.5, "atravessa a ponte")
+	q = anda(m, q, Vector2(42.75, -104.0))
+	q = anda(m, q, Vector2(42.75, -110.0))
+	verifica(q.y < -109.5, "entra na casa verde pela porta")
+	verifica(anda(m, q, Vector2(42.75, -115.0)).y > -113.0, "parede do fundo da casa verde")
+	m.h.reserva = 0; m.h.tiros = 0
+	m.h.p = anda(m, q, Vector2(43.3, -111.0))
+	verifica(m.pegar_item() and m.h.reserva == Mundo.PENTE, "pega munição")
+	m.recarrega()
+	verifica(m.h.rec > 0, "recarrega com a munição achada")
+	m.h.rec = 0.0
+	m.h.vida = 2
+	verifica(m.pegar_item() and m.h.vida == 4, "usa o curativo")
+	m.h.p = q
+	m.fazenda_vive(.016)
+	verifica(m.zumbis.size() > 3, "mortos esperam no milharal")
 	quit(erros)

@@ -192,7 +192,7 @@ func clique(p: Vector2, i: int) -> void:
 # vence o botão mais próximo, sem prioridade pela ordem dos comandos.
 func comandos() -> Array:
 	var lista := ["acao","mirar","atira"]
-	if mundo.h.tiros<Mundo.PENTE or mundo.h.rec>0: lista.append("recarrega")
+	if (mundo.h.tiros<Mundo.PENTE and mundo.h.reserva>0) or mundo.h.rec>0: lista.append("recarrega")
 	return lista
 func acao_em(p: Vector2) -> String:
 	# Primeiro respeita a área visual real de cada botão. Isso impede que
@@ -241,7 +241,7 @@ const ICONES := {
 func botao_acao(n:String,h:Dictionary)->void:
 	var p:CanvasItem=$Painel; var q:=area(n); var c:=q.get_center(); var r:=q.size.x*.5
 	var ativo:bool=botoes_pressionados.values().has(n) or (n=="mirar" and h.mirar)
-	var disp:bool=(n!="atira" or h.mirar) and (n!="recarrega" or h.tiros < Mundo.PENTE) and h.morto<=0
+	var disp:bool=(n!="atira" or h.mirar) and (n!="recarrega" or (h.tiros < Mundo.PENTE and h.reserva > 0)) and h.morto<=0
 	var principal:=n=="atira"
 	var base:=Color("5c2628",.55) if ativo else Color("212126",.29)
 	var borda:=Color("ecc0a3",.88) if ativo else Color("a69d8c",.62 if disp else .38)
@@ -287,7 +287,8 @@ func desenha() -> void:
 	for i in 4: P.draw_rect(Rect2((8 + i * 11) * k, 8 * k, 10 * k, 7 * k), Color("17141f")); P.draw_rect(Rect2((9 + i * 11) * k, 9 * k, 8 * k, 5 * k), Color("934a4c" if i < h.vida else "333a3c"))
 	var cheio := int((1 - h.rec / Mundo.RECARGA) * 12) if h.rec > 0 else int(h.tiros)
 	for i in 12: P.draw_rect(Rect2((8 + i * 4) * k, 18 * k, 4 * k, 9 * k), Color("17141f")); P.draw_rect(Rect2((9 + i * 4) * k, 19 * k, 2 * k, 7 * k), Color("d3b48a" if i < cheio else "333a3c"))
-	if mundo.h.get("aviso_item",0.0)>0: texto("Chave coletada",Vector2(size.x*.5,45*ui))
+	texto(str(h.reserva), Vector2(70 * k, 27 * k))
+	if mundo.h.get("aviso_item",0.0)>0: texto(h.get("aviso_texto",""),Vector2(size.x*.5,45*ui))
 	if mundo.toque and fim < 0:
 		var q := area("alavanca"); var centro := q.get_center(); var raio := q.size.x*.5
 		P.draw_circle(centro,raio,Color("17141f",.29),true,-1,true)

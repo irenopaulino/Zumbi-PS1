@@ -2,6 +2,7 @@ class_name Mundo extends Node3D
 ## A mesma cabana, em 3D de poucos polígonos. X = de lado, Z = para a câmera. 1 = 1 metro.
 signal morreu(quantos: int)
 const PENTE := 12
+const RESERVA := 24
 const RECARGA := 1.3
 const NEBLINA := Color(20 / 31.0, 22 / 31.0, 20 / 31.0)
 const CAMERAS := [                                                # [onde fica, para onde olha, abertura, onde o homem tem que estar: x, z, largura, fundura]
@@ -10,7 +11,22 @@ const CAMERAS := [                                                # [onde fica, 
 	[Vector3(3.9, 2.0, 5.2), Vector3(-1.8, 1.25, .5), 52.0, Rect2(-4.6, -.2, 7.2, 2.3)],
 	[Vector3(-12.6, 2.4, 6.4), Vector3(-6.4, 1.1, -.4), 52.0, Rect2(-10.6, -5, 3.4, 7.1)],
 	[Vector3(5.2, 3.0, -8.4), Vector3(-2.4, 1.0, -3.8), 52.0, Rect2(-7.2, -5, 9.8, 1.9)],
-	[Vector3(-10.2, 2.0, 5.4), Vector3(-4.4, 1.25, .4), 52.0, Rect2(-7.2, -.2, 2.6, 2.3)]]
+	[Vector3(-10.2, 2.0, 5.4), Vector3(-4.4, 1.25, .4), 52.0, Rect2(-7.2, -.2, 2.6, 2.3)],
+	[Vector3(9.5, 2.6, 9.4), Vector3(17.5, 1.1, 3.0), 48.0, Rect2(12.6, -5, 9.4, 13)],
+	[Vector3(21.0, 2.6, 9.0), Vector3(29.5, 1.3, 1.8), 50.0, Rect2(22.0, -5, 10.0, 13)],
+	[Vector3(37.0, 2.6, 11.8), Vector3(34.8, 2.2, -10), 54.0, Rect2(32.0, -3.0, 12.0, 13)],
+	[Vector3(38.8, 2.9, 2.6), Vector3(33.0, 1.8, -12), 56.0, Rect2(26.0, -10.6, 12.6, 7.6)],
+	[Vector3(39.0, 3.2, 1.0), Vector3(45.5, 1.8, -17), 56.0, Rect2(38.6, -10.6, 14.6, 7.6)],
+	[Vector3(26.0, 2.6, 5.0), Vector3(33.0, 1.4, -2), 52.0, Rect2(26.0, -3.0, 6.0, 4.4)],
+	[Vector3(40.9, 2.5, -5.0), Vector3(40.7, 1.3, -19), 52.0, Rect2(39.0, -21.0, 3.4, 10.4)],
+	[Vector3(41.6, 2.4, -17.5), Vector3(40.0, 1.3, -30), 52.0, Rect2(35.0, -32.0, 11.0, 11.0)],
+	[Vector3(43.6, 2.3, -43.0), Vector3(41.4, .5, -51.0), 52.0, Rect2(35.0, -53.0, 13.0, 8.0)],
+	[Vector3(43.4, 2.7, -50.5), Vector3(40.0, .9, -62.0), 54.0, Rect2(35.0, -74.0, 13.0, 21.0)],
+	[Vector3(49.5, 2.7, -76.5), Vector3(39.7, 1.2, -86.5), 50.0, Rect2(35.0, -95.0, 13.0, 21.0)],
+	[Vector3(36.8, 2.4, -113.0 + 4.6), Vector3(43.0, .5, -112.0), 72.0, Rect2(35.7, -113.0, 9.6, 5.0)],
+	[Vector3(42.0, 2.7, -96.0), Vector3(40.3, 1.6, -109.0), 56.0, Rect2(31.0, -108.0, 22.0, 13.0)],
+	[Vector3(48.0, 3.4, -119.0), Vector3(40.0, 1.0, -113.0), 56.0, Rect2(31.0, -118.0, 22.0, 10.0)],
+	[Vector3(39.6, 2.4, -29.0), Vector3(40.6, 1.3, -44), 52.0, Rect2(35.0, -46.0, 11.0, 14.0)]]
 const RAIO_HOMEM := .33
 const RAIO_ZUMBI := .32
 const SOCO := .55
@@ -45,7 +61,7 @@ func tamanho(t: Vector2) -> void:
 	tela = t; razao = t.x / t.y; abre(); for m in lista: m.set_shader_parameter("grade", t)
 
 func _ready() -> void:
-	lista = []; materiais_cenario = []; cam.near = .08; cam.far = 90; add_child(cam); cam.make_current(); chao(); cabana(); carro(); poco(); mata()
+	lista = []; materiais_cenario = []; cam.near = .08; cam.far = 90; add_child(cam); cam.make_current(); chao(); cabana(); carro(); poco(); mata(); fazenda()
 	var im := Image.create(1, 1, false, Image.FORMAT_RGB8); im.fill(Color("6a2a2a")); tinta_sangue = material(ImageTexture.create_from_image(im)); tinta_sangue.render_priority = 0
 	laser.mesh = risco; var ml := StandardMaterial3D.new(); ml.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; ml.vertex_color_use_as_albedo = true; ml.vertex_color_is_srgb = true; ml.cull_mode = BaseMaterial3D.CULL_DISABLED; laser.material_override = ml; laser.extra_cull_margin = 90; laser.layers = 1; add_child(laser)
 	for n in ["tiro", "seco", "tira", "poe", "acerta", "passo", "golpe", "soco", "cabeca", "capsula", "passo0", "passo1", "passo2", "corpo", "dor", "geme0", "geme1", "geme2"]: sons[n] = load("res://som/%s.wav" % n)
@@ -70,7 +86,7 @@ func _ready() -> void:
 # ---------- cenário
 func chao() -> void:
 	var m := Malha.new(); m.quadra([Vector3(-14, 0, -12), Vector3(18, 0, -12), Vector3(18, 0, 20), Vector3(-14, 0, 20)], Vector3.UP, Rect2(0, 0, 1, 1), Vector2i(40, 40), Color(.88, .88, .9), Color(.88, .88, .9)); poe(m, "chao")
-	m = Malha.new(); for q in [[-60, -60, 120, 48], [-60, 20, 120, 40], [-60, -12, 46, 32], [18, -12, 42, 32]]: m.quadra([Vector3(q[0], 0, q[1]), Vector3(q[0] + q[2], 0, q[1]), Vector3(q[0] + q[2], 0, q[1] + q[3]), Vector3(q[0], 0, q[1] + q[3])], Vector3.UP, Rect2(.05, .05, .5, .16), Vector2i(12, 12))
+	m = Malha.new(); for q in [[-60, -60, 78, 48], [-60, 20, 78, 40], [-60, -12, 46, 32]]: m.quadra([Vector3(q[0], 0, q[1]), Vector3(q[0] + q[2], 0, q[1]), Vector3(q[0] + q[2], 0, q[1] + q[3]), Vector3(q[0], 0, q[1] + q[3])], Vector3.UP, Rect2(.05, .05, .5, .16), Vector2i(12, 12))
 	poe(m, "chao")
 func cabana() -> void:
 	add_child(Casa.new())
@@ -126,6 +142,7 @@ func mata() -> void:                                             # pinheiros: pl
 		var p := Vector3(R.randf_range(-34, 40), 0, R.randf_range(-34, 34)); var j := R.randi_range(0, 3)
 		if p.x > -10.5 and p.x < 13.5 and p.z > -5.4 and p.z < 10.5 or absf(p.z - 3.5) < 3.2: continue
 		if p.x > -9.0 and p.x < 5.0 and p.z > -10.0 and p.z < -3.0: continue                    # vista dos fundos
+		if p.x > 13.5 and p.z > -23.0 and p.z < 12.0 or p.x > 17.5 and p.z < 24.0 and p.z > -55.0: continue      # a fazenda e a mata dela
 		if L.any(func(q): return Vector2(q[0].x - p.x, q[0].z - p.z).length() < 1.7): continue
 		if CAMERAS.any(func(c): return Vector2(c[0].x - p.x, c[0].z - p.z).length() < 3.5): continue
 		L.append([p, "pinheiro%d" % (j + 1), tam[j] * R.randf_range(.95, 1.35)])
@@ -140,6 +157,17 @@ func mata() -> void:                                             # pinheiros: pl
 		var w := R.randf_range(.22, .42); var a := R.randf() * PI
 		for k in 2: var d := Vector3(cos(a + k * PI / 2), 0, sin(a + k * PI / 2)) * w; var y := Vector3(0, w * 1.3, 0); m.quadra([p - d + y, p + d + y, p + d, p - d], Vector3(0, .8, .3), Rect2(.02, .02, .96, .96))
 	poe(m, "mato")
+
+var faz: Fazenda; var porta_fechada := Rect2(16.85, 1.4, .3, 4.8); var mortos_fazenda := false
+func fazenda() -> void:
+	faz = Fazenda.new(); add_child(faz)
+	barreira.append_array(Fazenda.barreiras()); barreira.append(porta_fechada); redondos.append_array(Fazenda.circulos()); caixas.append_array(Fazenda.solidos())
+# o portão da entrada e os mortos que esperam no milharal
+func fazenda_vive(dt: float) -> void:
+	if faz.vigia(h.p, dt): barreira.erase(porta_fechada)
+	if not mortos_fazenda and h.p.x > 25.0:
+		mortos_fazenda = true
+		for p in [Vector2(43.5, -8.0), Vector2(46.0, -11.0), Vector2(49.0, -7.0), Vector2(30.0, -7.5)]: nasce(p)
 
 # ---------- quem anda
 # Item de teste no degrau da cabana.
@@ -167,23 +195,47 @@ func criar_chave() -> void:
 		parte.material_override=metal
 		chave.add_child(parte)
 
+# munição e curativos espalhados: [tipo, onde, altura]
+const ITENS := [["municao", Vector2(38.6, -77.5), .0], ["municao", Vector2(43.3, -111.6), .76], ["curativo", Vector2(43.9, -111.3), .76],
+	["municao", Vector2(36.5, -111.6), .53], ["curativo", Vector2(36.5, -110.9), 1.08], ["municao", Vector2(40.6, -111.0), .06]]
+var itens: Array = []
+func criar_itens() -> void:
+	for q in ITENS:
+		var o := MeshInstance3D.new(); var bx := BoxMesh.new(); bx.size = Vector3(.34, .22, .24) if q[0] == "municao" else Vector3(.3, .2, .3); o.mesh = bx
+		var mt := StandardMaterial3D.new(); mt.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; mt.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST; mt.albedo_texture = load("res://arte/fazenda/%s.png" % q[0]); mt.uv1_scale = Vector3(3, 2, 1)
+		o.material_override = mt; add_child(o); o.position = Vector3(q[1].x, q[2] + .11, q[1].y); o.set_meta("tipo", q[0]); itens.append(o)
+func achado() -> Node3D:
+	for o in itens:
+		if o.visible and h.p.distance_to(Vector2(o.position.x, o.position.z)) <= .95: return o
+	return null
+
 func item_perto() -> bool:
-	return chave.visible and h.p.distance_to(Vector2(chave.position.x,chave.position.z))<=.68
+	return (chave.visible and h.p.distance_to(Vector2(chave.position.x,chave.position.z))<=.68) or achado() != null
 
 func pegar_item() -> bool:
 	if not item_perto(): return false
-	chave.hide()
-	h.chave=true
+	var o := achado()
+	if o == null:
+		chave.hide(); h.chave = true; h.aviso_texto = "Chave coletada"
+	elif o.get_meta("tipo") == "municao":
+		o.hide(); h.reserva += PENTE; h.aviso_texto = "Munição +%d" % PENTE
+	else:
+		if h.vida >= 4:
+			h.aviso_texto = "Vida cheia"; h.aviso_item = 1.25; return true
+		o.hide(); h.vida = mini(4, h.vida + 2); h.aviso_texto = "Curativo usado"
 	h.aviso_item=1.25
 	return true
 
 func nova() -> void:
 	if not chave: criar_chave()
 	chave.show()
+	if itens.is_empty(): criar_itens()
+	for o in itens: o.show()
 	if homem: homem.queue_free(); h.sombra.queue_free()
 	for z in zumbis: z.g.queue_free(); z.sombra.queue_free()
 	zumbis = []; gotas = []; fagulhas = []; for n in nodoas: n.queue_free()
-	nodoas = []; homem = Gente.new(); add_child(homem); homem.monta(tex("homem")); h = {p = Vector2(.2, 3.2), v = Vector2.ZERO, giro = 0.0, fase = .25, vida = 4, tiros = PENTE, rec = 0.0, mira = 0.0, mirar = false, sobe = 0.0, espera = 0.0, coice = 0.0, soco = 0.0, chutando = false, golpe = 0, bateu = false, dor = 0.0, morto = 0.0, empurra = Vector2.ZERO, corre = false, sombra = mancha(Vector3.ZERO, Vector2(.95, .7)), alvo3 = Vector3(3, 1, 3), a = Vector3(3, 1, 3), quem = null, mortos = 0}
+	nodoas = []; mortos_fazenda = false; faz.aberto = false; faz.abertura = 0.0; if not barreira.has(porta_fechada): barreira.append(porta_fechada)
+	homem = Gente.new(); add_child(homem); homem.monta(tex("homem")); h = {p = Vector2(.2, 3.2), v = Vector2.ZERO, giro = 0.0, fase = .25, vida = 4, tiros = PENTE, reserva = RESERVA, rec = 0.0, mira = 0.0, mirar = false, sobe = 0.0, espera = 0.0, coice = 0.0, soco = 0.0, chutando = false, golpe = 0, bateu = false, dor = 0.0, morto = 0.0, empurra = Vector2.ZERO, corre = false, sombra = mancha(Vector3.ZERO, Vector2(.95, .7)), alvo3 = Vector3(3, 1, 3), a = Vector3(3, 1, 3), quem = null, mortos = 0}
 	quadro = preload("res://codigo/camera_ancorada.gd").new(); atual=-1; camera(0.0); for p in [Vector2(-6.8, 3.4), Vector2(9.6, 2.6), Vector2(2.4, -4.4)]: nasce(p)
 var nascidos := 0
 func nasce(p: Vector2) -> void: var g := Gente.new(); add_child(g); var tipo := "podre" if FileAccess.file_exists("res://gente/podre.json") and (nascidos % 2 == 0) else "zumbi"; nascidos += 1; g.monta(tex(tipo), .88, false, tipo, [0,4,1,2][(nascidos - 1) % 4]); zumbis.append({g = g, p = p, giro = 0.0, fase = randf(), vida = 4.0, dor = 0.0, bote = 0.0, cai = 0.0, geme = randf_range(1, 5), vel = randf_range(.9, 1.15), manca = 0.0, v = Vector2.ZERO, empurra = Vector2.ZERO, sombra = mancha(Vector3.ZERO, Vector2(.95, .7))})
@@ -194,7 +246,7 @@ func anda_para(p: Vector2, d: Vector2, r: float) -> Vector2:     # encosta e esc
 		var f := [p.x - q.position.x, q.end.x - p.x, p.y - q.position.y, q.end.y - p.y]; var k: int = f.find(f.min()); if k < 2: p.x = q.position.x if k == 0 else q.end.x
 		else: p.y = q.position.y if k == 2 else q.end.y
 	for c in redondos: var e := p - Vector2(c[0], c[1]); if e.length() < c[2] + r: p = Vector2(c[0], c[1]) + e.normalized() * (c[2] + r)
-	return p.clamp(Vector2(-10.6, -4.6), Vector2(10.0, 6.6))
+	return Fazenda.prende(p)
 # Colisão circular contínua no plano. Passos curtos impedem atravessar
 # outro corpo ao correr ou dar o avanço de um soco; paredes continuam sólidas.
 func anda_corpo(p: Vector2, d: Vector2, raio: float, proprio = null) -> Vector2:
@@ -233,6 +285,12 @@ func rumo(p: Vector2, direto: Vector2) -> Vector2:
 	var perto := Vector2(meio, 2.35) if la else Vector2(meio, 1.0)
 	if absf(p.x - meio) < .25 and p.y > .9 and p.y < 2.45: perto = Vector2(meio, 1.0) if la else Vector2(meio, 2.45)
 	return perto - p
+func pontos_de_onda() -> Array:
+	if h.p.x < 22.0: return [Vector2(-7.3, 3.4), Vector2(9.9, 2.6), Vector2(-3, 6.5), Vector2(3.0, -4.4)]
+	if h.p.y < -94.0: return [Vector2(34.0, -100.0), Vector2(49.0, -101.0), Vector2(34.0, -115.0)]
+	if h.p.y < -52.0: return [Vector2(38.0, -68.0), Vector2(44.0, -66.0)]
+	if h.p.y < -12.0: return [Vector2(40.7, -12.0), Vector2(40.7, -33.0), Vector2(39.5, -43.0)]
+	return [Vector2(27.0, 3.6), Vector2(36.5, 7.5), Vector2(47.0, -6.0), Vector2(31.0, -8.0), Vector2(50.0, 2.0)]
 func alvo_soco(olha: Vector2, alcance: float) -> Dictionary:
 	var alvo0 := {}; var dist := alcance
 	for z in zumbis:
@@ -365,7 +423,7 @@ func atira() -> void:
 		for k in 6: fagulha(h.alvo3 - d * .04, -d * randf_range(.4, 1.6) + Vector3(randf_range(-.8, .8), randf_range(.3, 1.6), randf_range(-.8, .8)), randf_range(.2, .45), randf_range(.018, .04), [Color("a98a66"), Color("6e5236"), Color("c4a57c")][k % 3])
 	if h.tiros <= 0: recarrega()
 var giro_fogo := 0.0; var rastro := 0.0
-func recarrega() -> void: if h.rec <= 0 and h.tiros < PENTE and h.morto <= 0 and h.soco <= 0: h.rec = RECARGA; toca("tira")
+func recarrega() -> void: if h.rec <= 0 and h.tiros < PENTE and h.reserva > 0 and h.morto <= 0 and h.soco <= 0: h.rec = RECARGA; toca("tira")
 func vira_para_ameaca(alcance: float) -> void:
 	var m = null; var k := alcance
 	for z in zumbis:
@@ -502,7 +560,7 @@ func _physics_process(dt: float) -> void:
 						F.tranco(Gente.PEITO,-Vector3(e.x,0,e.y).normalized(),2.4)
 			if h.soco<=0: h.chutando=false
 		if h.rec > 0: var r: float = h.rec; h.rec -= dt; if r > .45 and h.rec <= .45: toca("poe"); F.coice_v -= 9; F.vazia = false; F.ferrolho = 1.0
-		if h.rec <= 0 and h.rec + dt > 0 and h.tiros < PENTE and h.get("rr", false): h.tiros = PENTE
+		if h.rec <= 0 and h.rec + dt > 0 and h.tiros < PENTE and h.get("rr", false): var leva := mini(PENTE - h.tiros, h.reserva); h.tiros += leva; h.reserva -= leva
 		h.rr = h.rec > 0
 		h.fuma = maxf(0, h.get("fuma", 0.0) - dt); if h.fuma > 0 and h.sobe > .5 and randf() < dt * 26: fagulha(F.boca(), Vector3(randf_range(-.06, .06), randf_range(.25, .4), 0), randf_range(.4, .7), (.008 + .007 * h.fuma), Color("b9beb4"))      # o cano fica soltando fumaça
 		F.position = Vector3(h.p.x, Casa.altura(h.p), h.p.y); F.rotation.y = h.giro
@@ -514,8 +572,9 @@ func _physics_process(dt: float) -> void:
 			F.soma(Gente.CABECA,-9*peso)
 		F.aplica(dt); camera(dt_camera)
 	F.position = Vector3(h.p.x, Casa.altura(h.p), h.p.y); F.rotation.y = h.giro; h.sombra.position = Vector3(h.p.x, Casa.altura(h.p) + .014, h.p.y); F.mat.set_shader_parameter("apaga", .25 if h.dor > .75 else 0.0)
+	fazenda_vive(dt)
 	for z in zumbis.duplicate(): zumbi(z, dt)
-	if comecou and h.morto <= 0: onda -= dt; if onda < 0 and zumbis.filter(func(z): return z.vida > 0).size() < 4: onda = 6.0; nasce([Vector2(-7.3, 3.4), Vector2(9.9, 2.6), Vector2(-3, 6.5), Vector2(3.0, -4.4)].filter(func(p): return p.distance_to(h.p) > 5).pick_random())
+	if comecou and h.morto <= 0: onda -= dt; if onda < 0 and zumbis.filter(func(z): return z.vida > 0 and z.p.distance_to(h.p) < 18.0).size() < 4: onda = 6.0; nasce(pontos_de_onda().filter(func(p): return p.distance_to(h.p) > 5).pick_random())
 	for k in range(gotas.size() - 1, -1, -1): var g: Array = gotas[k]; g[1].y -= 9.8 * dt; g[0] += g[1] * dt; g[2] -= dt; var piso := Casa.altura(Vector2(g[0].x, g[0].z)) + .02; if g[0].y < piso: g[0].y = piso; g[1] = Vector3.ZERO
 	gotas = gotas.filter(func(g): return g[2] > 0)
 	for g in fagulhas:
@@ -570,7 +629,7 @@ func zumbi(z: Dictionary, dt: float) -> void:
 			homem.tranco(Gente.CABECA,Vector3(dir.x,0,dir.y),2.8)
 			respinga(Vector3(h.p.x-dir.x*.18,1.48+Casa.altura(h.p),h.p.y-dir.y*.18),5,Vector3(dir.x,.2,dir.y))
 			if h.vida<=0: h.morto=.001
-	elif not comecou or h.morto>0: pass
+	elif not comecou or h.morto>0 or e.length()>18.0: pass
 	elif e.length()<.98 and z.pausa<=0 and h.dor<=0 and absf(angle_difference(z.giro,atan2(e.x,e.y)))<.5 and (z.braco_ferido<=0 or e.length()<.82):
 		z.bote=MORDIDA; z.v=Vector2.ZERO
 		voz_zumbi(z,"ataca"); z.geme=randf_range(5.0,9.0)
