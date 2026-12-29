@@ -29,7 +29,7 @@ func testar() -> void:
 		m.camera(dt)
 		if i==4: verificar(q.restante>0,"graça")
 		if q.movimento(Vector2.RIGHT,dt).distance_to(rumo)>.001: reto=false
-	verificar(reto and q.setor==1 and q.restante==0,"continuidade física")
+	verificar(reto and m.atual==1 and q.restante==0,"continuidade física")
 	verificar(q.movimento(Vector2.ZERO,dt)==Vector2.ZERO,"soltar")
 	m.h.p=Vector2(0,3)
 	m.h.giro=PI
@@ -47,9 +47,9 @@ func testar() -> void:
 	m.atira()
 	verificar(m.h.tiros==11 and m.fim_tiro.z>=0,"um tiro, parede bloqueia")
 	m.camera(dt)
-	verificar(q.impulso>.015,"recuo")
+	verificar(m.recuo>.5,"recuo")
 	for i in 18: m.camera(dt)
-	verificar(q.impulso<.002,"recuperação")
+	verificar(m.recuo<.05,"recuperação")
 	m.troca_mira()
 	for i in 18: m.camera(dt)
 	verificar(m.cam.position.is_equal_approx(fixo),"retorno ao tripé")

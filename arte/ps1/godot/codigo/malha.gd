@@ -20,26 +20,6 @@ func caixa(a: Vector3, z: Vector3, r := Rect2(0, 0, 1, 1), baixo := Color.WHITE,
 func barra(a: Vector3, z: Vector3, g: float, r := Rect2(0, 0, 1, 1)) -> void:
 	var d := (z - a).normalized(); var s := d.cross(Vector3.UP if absf(d.y) < .9 else Vector3.RIGHT).normalized() * g; var t := s.cross(d).normalized() * g
 	for k in [[s, t], [t, -s], [-s, -t], [-t, s]]: quadra([a + k[0] - k[1], z + k[0] - k[1], z + k[0] + k[1], a + k[0] + k[1]], k[0].normalized(), r)
-## Tubo de oito lados que passa por anéis presos aos ossos. anel = [centro, raio x, raio z, osso, osso 2, peso 2]. r = os quatro painéis (frente, lado, costas, lado) na folha.
-func tubo(A: Array, r: Rect2, tampa := false) -> void:
-	var U := func(k: int, a: float) -> float:
-		var q: int = [0, 0, 1, 2, 2, 2, 3, 0][k]; var u := sin(a) / sin(deg_to_rad(68)) * .48 + .5 if q == 0 else -sin(a) / sin(deg_to_rad(68)) * .48 + .5 if q == 2 else cos(a) * .7 + .5
-		return r.position.x + (q + clampf(u, .02, .98)) * r.size.x / 4
-	var alto: float = A[0][0].distance_to(A[-1][0]); var s: Array = [0.0]
-	for k in range(1, A.size()): s.append(s[-1] + A[k][0].distance_to(A[k - 1][0]))
-	for k in 8:
-		var a0 := deg_to_rad(k * 45 - 22.5); var a1 := a0 + PI / 4
-		for j in A.size() - 1:
-			var z := v.size()
-			for q in [[j, a0], [j, a1], [j + 1, a1], [j + 1, a0]]:
-				var e: Array = A[q[0]]; var o := Vector3(sin(q[1]), 0, cos(q[1])); var osso2: int = e[4] if e.size() > 4 else e[3]
-				canto(e[0] + Vector3(o.x * e[1], 0, o.z * e[2]), o, Vector2(U.call(k, q[1]), r.position.y + clampf(s[q[0]] / s[-1], .01, .99) * r.size.y), Color.WHITE, e[3], osso2, e[5] if e.size() > 5 else 0.0)
-			i.append_array([z, z + 1, z + 2, z, z + 2, z + 3])
-	if tampa:
-		for f in [0, A.size() - 1]:
-			var z := v.size(); var e: Array = A[f]
-			for k in 8: var a := deg_to_rad(k * 45 - 22.5); canto(e[0] + Vector3(sin(a) * e[1], 0, cos(a) * e[2]), Vector3.UP if f == 0 else Vector3.DOWN, Vector2(r.position.x + r.size.x * (.62 + .08 * sin(a)), r.position.y + r.size.y * (.06 if f == 0 else .97)), Color.WHITE, e[3])
-			for k in range(1, 7): i.append_array([z, z + k, z + k + 1])
 func pronta(ossos := false) -> ArrayMesh:
 	var a := []; a.resize(Mesh.ARRAY_MAX); a[Mesh.ARRAY_VERTEX] = v; a[Mesh.ARRAY_NORMAL] = n; a[Mesh.ARRAY_TEX_UV] = uv; a[Mesh.ARRAY_COLOR] = c; a[Mesh.ARRAY_INDEX] = i
 	if ossos: a[Mesh.ARRAY_BONES] = b; a[Mesh.ARRAY_WEIGHTS] = w

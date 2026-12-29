@@ -1,7 +1,7 @@
 extends Control
 ## Tela, controles e painel da cena PS1.
 @onready var mundo: Mundo = $Tela/Janela/Mundo
-var ponto := 3; var fator := 3; var ui := 1.0; var alav := -1; var alav_v := Vector2.ZERO; var fundo_alav := false; var dedo := -1; var hora_dedo := 0; var fim := -1; var recado := 0.0; var fonte: FontFile = load("res://arte/mortos.ttf")
+var ponto := 3; var fator := 3; var ui := 1.0; var alav := -1; var alav_v := Vector2.ZERO; var fundo_alav := false; var dedo := -1; var dedo_fino := .5; var hora_dedo := 0; var relogio_teste := 0; var fim := -1; var recado := 0.0; var fonte: FontFile = load("res://arte/mortos.ttf")
 func _ready() -> void:
 	fonte.antialiasing = TextServer.FONT_ANTIALIASING_NONE; fonte.hinting = TextServer.HINTING_NONE; fonte.subpixel_positioning = TextServer.SUBPIXEL_POSITIONING_DISABLED
 	mundo.toque = DisplayServer.is_touchscreen_available() and OS.has_feature("mobile") or OS.has_feature("web_android") or OS.has_feature("web_ios"); mundo.morreu.connect(func(n): fim = n); get_viewport().size_changed.connect(tamanho); mundo.dentro.mudou.connect(tamanho); tamanho(); prepara_tela_web(); $Painel.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR; $Painel.draw.connect(desenha)
@@ -126,7 +126,7 @@ func avaliar_acao(soltar:=false,cancelar:=false) -> void:
 
 func _notification(what: int) -> void:
 	if what==NOTIFICATION_APPLICATION_FOCUS_OUT:
-		dono_acao=-1
+		dono_acao=-1; alav=-1; alav_v=Vector2.ZERO; fundo_alav=false; dedo=-1; baixar=false; firme=false
 		botoes_pressionados.clear()
 
 var rato := Vector2.INF
@@ -170,7 +170,16 @@ func linha(t: String, y: float) -> void:                          # texto que qu
 		else: L[-1] = (L[-1] + " " + w).strip_edges()
 	for i in L.size(): texto(L[i], Vector2(size.x / 2, y - (L.size() - 1 - i) * s * 1.2), "f0dcae")
 
+func solta_dedo(e: InputEventScreenTouch) -> void:                # vale sempre, mesmo com papel ou relógio aberto: senão ele anda sozinho depois
+	if e.index==dono_acao: avaliar_acao(true,e.canceled or not mundo.dentro.ver.is_empty())
+	if e.index == alav: alav = -1; alav_v = Vector2.ZERO; fundo_alav = false
+	if e.index == dedo:
+		if baixar and not e.canceled and mundo.h.mirar: mundo.troca_mira()
+		baixar = false; firme = false
+		dedo = -1
+	botoes_pressionados.erase(e.index)
 func _input(e: InputEvent) -> void:
+	if e is InputEventScreenTouch and not e.pressed: solta_dedo(e)
 	if mundo.comecou and fim < 0 and not mundo.dentro.ver.is_empty(): le_quadro(e); return
 	if e is InputEventKey and not e.pressed and e.physical_keycode==KEY_E and dono_acao==-2:
 		avaliar_acao(true)
@@ -199,14 +208,6 @@ func _input(e: InputEvent) -> void:
 		if e.pressed:
 			if not mundo.toque: mundo.toque = true; tamanho()
 			clique(e.position, e.index)
-		else:
-			if e.index==dono_acao: avaliar_acao(true,e.canceled)
-			if e.index == alav: alav = -1; alav_v = Vector2.ZERO; fundo_alav = false
-			if e.index == dedo:
-				if baixar and not e.canceled and mundo.h.mirar: mundo.troca_mira()
-				baixar = false; firme = false
-				dedo = -1
-			botoes_pressionados.erase(e.index)
 	elif e is InputEventScreenDrag:
 		if e.index == alav: puxa(e.position)
 		elif e.index == dedo and mundo.h.mirar:
@@ -214,8 +215,8 @@ func _input(e: InputEvent) -> void:
 			if firme and e.position.distance_to(toque_mira)<area("atira").size.x*.16: return
 			baixar=false; firme=false
 			# dedo devagar escolhe a parte do corpo; dedo rápido vira para o outro lado
-			var agora := Time.get_ticks_msec(); var passo := maxf(4, agora - hora_dedo); hora_dedo = agora; var pontos: float = e.relative.length() / (minf(size.x, size.y) / 390.0)
-			mundo.arrasta_cruz(e.relative / fator * (.75 + minf(1.35, pontos / passo * 1.5)))
+			var agora: int = relogio_teste if teste and relogio_teste > 0 else Time.get_ticks_msec(); var passo := maxf(4, agora - hora_dedo); hora_dedo = agora; var pontos: float = e.relative.length() / (minf(size.x, size.y) / 390.0)
+			mundo.arrasta_cruz(e.relative / fator * (dedo_fino + minf(2.1 - dedo_fino, pontos / passo * 1.5)))
 func clique(p: Vector2, i: int) -> void:
 	if area("cheia").has_point(p): tela_cheia(); return
 	if area("som").has_point(p): mundo.mudo = not mundo.mudo; return

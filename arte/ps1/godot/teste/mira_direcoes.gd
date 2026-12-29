@@ -36,5 +36,5 @@ func executa() -> void:
 		var e := InputEventScreenTouch.new(); e.index = 3; e.pressed = true; e.position = Vector2(root.size) * Vector2(.55, .4); P._input(e); var antes := m.cruz
 		for k in 6: var d := InputEventScreenDrag.new(); d.index = 3; d.relative = Vector2(-passo, 0); d.position = e.position - Vector2(passo * k, 0); OS.delay_msec(16); P._input(d)
 		andou.append((antes.x - m.cruz.x) * float(P.fator) / (6 * passo)); var f := InputEventScreenTouch.new(); f.index = 3; f.position = e.position; P._input(f); await physics_frame
-	verifica(andou[0] > .6 and andou[0] < 1.0 and andou[1] > andou[0] * 1.4, "dedo devagar é fino, dedo ligeiro vai longe (%.2f e %.2f)" % andou)
+	verifica(andou[0] > .35 and andou[0] < .6 and andou[1] > andou[0] * 1.4, "dedo devagar é fino, dedo ligeiro vai longe (%.2f e %.2f)" % andou)
 	print("falhas ", falhas); quit(1 if falhas else 0)

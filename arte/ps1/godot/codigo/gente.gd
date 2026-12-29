@@ -24,8 +24,23 @@ func passada(n: String) -> float: return abre(mov)[n].passo                     
 static func v3(a: Array, k := 0) -> Vector3: return Vector3(a[k], a[k + 1], a[k + 2])
 func giros(n: String) -> Array:
 	var c: Dictionary = abre("chute_cmu" if n == "chuta" else mov)[n]
-	if not c.has("g"): var a: Array = c.q; var g := []; for k in range(0, a.size(), 4): g.append(Quaternion(a[k], a[k + 1], a[k + 2], a[k + 3]).normalized()); c.g = g
+	if not c.has("g"):
+		var a: Array = c.q; var g := []
+		for k in range(0, a.size(), 4): g.append(Quaternion(a[k], a[k + 1], a[k + 2], a[k + 3]).normalized())
+		c.g = alisa(c, g) if n in ["parado", "mira"] else g
 	return c.g
+## Quem está parado não dá tranco: a gravação curta emenda o fim no começo sem salto. Cada quadro vira a média dos vizinhos, dando a volta.
+static func alisa(c: Dictionary, g: Array) -> Array:
+	var n := int(c.n); var liso := []; var y := []; var xz := []
+	for a in n:
+		var soma_y := 0.0; var soma_xz := Vector2.ZERO; var total := 0.0; var giro := []
+		for k in 17: giro.append(Vector4.ZERO)
+		for j in range(-15, 16):
+			var b := posmod(a + j, n); var w := exp(-j * j / 50.0); total += w; soma_y += c.y[b] * w; soma_xz += Vector2(c.xz[b * 2], c.xz[b * 2 + 1]) * w
+			for k in 17: var r: Quaternion = g[b * 17 + k]; var s := -w if r.dot(g[a * 17 + k]) < 0 else w; giro[k] += Vector4(r.x, r.y, r.z, r.w) * s
+		y.append(soma_y / total); xz.append(soma_xz.x / total); xz.append(soma_xz.y / total)
+		for k in 17: var v: Vector4 = giro[k].normalized(); liso.append(Quaternion(v.x, v.y, v.z, v.w))
+	c.y = y; c.xz = xz; return liso
 static func eixos(z: Vector3, cima: Vector3) -> Basis: z = z.normalized(); var x := cima.cross(z).normalized(); return Basis(x, z.cross(x), z)
 
 func monta(tex: Texture2D, _magro := 1.0, com_arma := true, quem := "homem", variante := -1) -> void:
@@ -294,7 +309,7 @@ func braco(l: int, t: Vector3, polo: Vector3, mao: Quaternion, k := 1.0) -> void
 	var F := func(v: Vector3, m: Vector3) -> Basis: v = v.normalized(); return Basis(v, m, v.cross(m))
 	poe(o, Quaternion((F.call(e, n) * F.call(a, n0).inverse()).orthonormalized()), k); poe(o + 1, Quaternion((F.call(f, n) * F.call(b, n0).inverse()).orthonormalized()), k); poe(o + 2, mao, k)
 
-func parado(t: float) -> void: toca("parado", t * 30 / abre(mov).parado.n); soma(PESCOCO, -10); soma(CABECA, -14)
+func parado(t: float) -> void: toca("parado", t * 30 / abre(mov).parado.n * .4); soma(PESCOCO, -10); soma(CABECA, -14)
 func anda(f: float) -> void: toca("anda", f); soma(CABECA, -8)
 func corre(f: float) -> void: toca("corre", f); soma(CABECA, -7)
 ## Parado com a arma na mão: perna aberta, joelho dobrado, peso na frente.
@@ -510,7 +525,7 @@ func soma_ossos() -> void:
 ## Pano: cada tira é um peso na ponta de um fio, com vento, que bate na coxa e no chão.
 func balanca(dt: float) -> void:
 	if pano.is_empty() or dt < .002: return
-	var T := global_transform; var B := T.basis; var I := B.inverse(); var vento := Vector3(.9, 0, .25) * (1 + sin(tempo * 1.9) + .6 * sin(tempo * 4.3)) * .5; var pontas := []
+	var T := global_transform; var B := T.basis; var I := B.inverse(); var vento := Vector3(.9, 0, .25) * (1 + sin(tempo * 1.9) + .6 * sin(tempo * 4.3)) * .5
 	for t in pano:
 		var G: Quaternion = ggiro[t.pai]; var a: Vector3 = T * (gpos[t.pai] + G * t.a); var reto: Vector3 = B * (G * t.d); var alvo := a + reto
 		if t.p == Vector3.INF or t.p.distance_to(alvo) > .6: t.p = alvo; t.v = Vector3.ZERO
