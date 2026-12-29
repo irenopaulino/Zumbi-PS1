@@ -153,7 +153,44 @@ func mata() -> void:                                             # pinheiros: pl
 	poe(m, "mato")
 
 # ---------- quem anda
+# Item de teste no degrau da cabana.
+var chave: Node3D
+func criar_chave() -> void:
+	chave=Node3D.new()
+	add_child(chave)
+	chave.position=Vector3(.9,.19,.86)
+	var metal:=StandardMaterial3D.new()
+	metal.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+	metal.albedo_color=Color("ffe199")
+	for i in 3:
+		var parte:=MeshInstance3D.new()
+		if i==0:
+			var aro:=TorusMesh.new()
+			aro.inner_radius=.06
+			aro.outer_radius=.115
+			parte.mesh=aro
+			parte.position.x=-.15
+		else:
+			var bloco:=BoxMesh.new()
+			bloco.size=Vector3(.29,.04,.045) if i==1 else Vector3(.05,.04,.10)
+			parte.mesh=bloco
+			parte.position=Vector3(.09,0,0) if i==1 else Vector3(.20,0,.05)
+		parte.material_override=metal
+		chave.add_child(parte)
+
+func item_perto() -> bool:
+	return chave.visible and h.p.distance_to(Vector2(chave.position.x,chave.position.z))<=.68
+
+func pegar_item() -> bool:
+	if not item_perto(): return false
+	chave.hide()
+	h.chave=true
+	h.aviso_item=1.25
+	return true
+
 func nova() -> void:
+	if not chave: criar_chave()
+	chave.show()
 	if homem: homem.queue_free(); h.sombra.queue_free()
 	for z in zumbis: z.g.queue_free(); z.sombra.queue_free()
 	zumbis = []; gotas = []; fagulhas = []; for n in nodoas: n.queue_free()
@@ -371,6 +408,7 @@ func sacode(dt: float) -> void:                                   # tremor em po
 	treme = maxf(0, treme - dt * 2.6); chute *= exp(-13 * dt); var f := treme * treme * 9; var s := Vector2(sin(Time.get_ticks_msec() * .071) + sin(Time.get_ticks_msec() * .113), sin(Time.get_ticks_msec() * .089) + sin(Time.get_ticks_msec() * .131)) * f * .5 + chute
 	var u := 2 * tan(deg_to_rad(cam.fov) / 2) * cam.near / (tela.x if cam.keep_aspect == Camera3D.KEEP_WIDTH else tela.y); cam.h_offset = roundf(s.x) * u * 40; cam.v_offset = roundf(s.y) * u * 40
 func _physics_process(dt: float) -> void:
+	h.aviso_item=maxf(0,h.get("aviso_item",0.0)-dt)
 	var dt_camera := dt
 	sacode(dt); if congela > 0: congela -= dt; dt *= .04
 	var luz := claro; claro = maxf(0, claro - dt * 14); if luz > 0: var b := homem.boca(); for m in lista: m.set_shader_parameter("clarao", Vector4(b.x, b.y, b.z, claro))

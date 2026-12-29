@@ -6,11 +6,13 @@ func teste():
 	root.add_child(c)
 	await process_frame
 	c.mundo.toque=true
+	c.mundo.h.mirar=true
+	c.mundo.h.tiros=5
 	for tamanho in [Vector2(320,568),Vector2(390,844),Vector2(844,390),Vector2(800,600),Vector2(2340,1080),Vector2(720,720)]:
 		c.size=tamanho
 		c.tamanho()
 		var anteriores=[]
-		for nome in ["alavanca","som","cheia","atira","mirar","soca","chuta","recarrega"]:
+		for nome in ["alavanca","som","cheia","atira","mirar","acao","recarrega"]:
 			var r:Rect2=c.area(nome)
 			assert(Rect2(Vector2.ZERO,tamanho).encloses(r))
 			for outro in anteriores:
@@ -20,4 +22,23 @@ func teste():
 				for i in 32:
 					assert(c.acao_em(r.get_center()+Vector2.RIGHT.rotated(i*TAU/32)*r.size.x*.49)==nome)
 		print(tamanho," mira ",c.area("mirar").size.x," tiro ",c.area("atira").size.x)
+	var m=c.mundo
+	m.h.mirar=false
+	c.iniciar_acao(3)
+	c.avaliar_acao(true)
+	assert(m.h.soco>0 and not m.h.chutando)
+	m.h.soco=0
+	c.iniciar_acao(4)
+	c.inicio_acao-=310
+	c.avaliar_acao()
+	assert(m.h.chutando and m.h.soco>0)
+	m.h.soco=0
+	c.avaliar_acao(true)
+	assert(m.h.soco==0)
+	m.h.p=Vector2(.90,.86)
+	c.iniciar_acao(5)
+	c.inicio_acao-=400
+	c.avaliar_acao(true)
+	assert(m.h.chave and not m.item_perto() and m.h.soco==0)
+	print("PASS soco, chute único e coleta sem ataque")
 	quit()

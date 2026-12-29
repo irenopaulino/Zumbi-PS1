@@ -12,20 +12,22 @@ var toque_mira := Vector2.ZERO
 var baixar := false
 func area(n: String) -> Rect2:
 	var m := 14 * ui
-	# Escala relativa à tela física, sem o teto de 100 px em celulares de alta densidade.
-	var estreita := size.x < size.y*1.28
-	var u := minf(size.y*.24,(size.x-2*m)/(4.60 if estreita else 5.56)) if mundo.toque else 54*ui
-	var b := size-Vector2(m+u*.70,m+u*.70)
-	var mapa := {"atira":Vector3(0,0,1.40),"mirar":Vector3(-1.38,0,1.16),"soca":Vector3(0,-1.36,1.13),"chuta":Vector3(-1.27,-1.24,1.13),"recarrega":Vector3(-2.39,-.65,1.02)}
-	if estreita: mapa["recarrega"]=Vector3(-.63,-2.39,1.02)
+	# O centro do botão de ação permanece fixo nos três modos.
+	var u := minf(size.y,(size.x-2*m)/.98)
+	var base := size-Vector2(m,m)
+	var mapa := {
+		"alavanca":Vector3(.19,.19,.38),
+		"mirar":Vector3(.19,.515,.21),
+		"acao":Vector3(.13,.15,.25),
+		"atira":Vector3(.40,.15,.22),
+		"recarrega":Vector3(.13,.395,.16)}
 	if mapa.has(n):
 		var f: Vector3 = mapa[n]
+		var centro := base-Vector2(f.x,f.y)*u
+		if n in ["alavanca","mirar"]: centro.x=m+f.x*u
 		var d := Vector2.ONE*u*f.z
-		return Rect2(b+Vector2(f.x,f.y)*u-d/2,d)
+		return Rect2(centro-d/2,d)
 	match n:
-		"alavanca":
-			var d := u * (1.82 if estreita else 1.92)
-			return Rect2(m,size.y-m-d,d,d)
 		"cheia":
 			var d := (60.0 if mundo.toque else 40.0) * ui
 			return Rect2(size.x - d - 4 * ui, 4 * ui, d, d)
@@ -88,7 +90,35 @@ func inicio() -> void:
 func tela_cheia() -> void:
 	if tela_web_pronta: return # handled by the trusted browser pointerup / keydown event
 	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN else DisplayServer.WINDOW_MODE_FULLSCREEN)
+const SEGURAR_MS := 300
+var dono_acao := -1
+var inicio_acao := 0
+var consumido := false
+func iniciar_acao(id: int) -> void:
+	if dono_acao != -1 or mundo.h.morto>0: return
+	dono_acao=id
+	inicio_acao=Time.get_ticks_msec()
+	consumido=mundo.pegar_item()
+
+func avaliar_acao(soltar:=false,cancelar:=false) -> void:
+	if dono_acao == -1: return
+	if not cancelar and not consumido and mundo.h.morto<=0:
+		if Time.get_ticks_msec()-inicio_acao>=SEGURAR_MS:
+			consumido=true
+			mundo.chuta()
+		elif soltar:
+			mundo.soca()
+	if soltar or cancelar: dono_acao=-1
+
+func _notification(what: int) -> void:
+	if what==NOTIFICATION_APPLICATION_FOCUS_OUT:
+		dono_acao=-1
+		botoes_pressionados.clear()
+
 func _input(e: InputEvent) -> void:
+	if e is InputEventKey and not e.pressed and e.physical_keycode==KEY_E and dono_acao==-2:
+		avaliar_acao(true)
+		return
 	if e is InputEventKey and e.pressed and not e.echo:
 		if e.keycode == KEY_F: tela_cheia(); return
 		if not mundo.comecou: inicio(); return
@@ -96,7 +126,7 @@ func _input(e: InputEvent) -> void:
 		match e.physical_keycode:
 			KEY_SPACE: mundo.atira()
 			KEY_R: mundo.recarrega()
-			KEY_E: mundo.soca()
+			KEY_E: iniciar_acao(-2)
 			KEY_C: mundo.chuta()
 			KEY_Q: mundo.troca_mira()
 			KEY_M: mundo.mudo = not mundo.mudo
@@ -113,6 +143,7 @@ func _input(e: InputEvent) -> void:
 			if not mundo.toque: mundo.toque = true; tamanho()
 			clique(e.position, e.index)
 		else:
+			if e.index==dono_acao: avaliar_acao(true,e.canceled)
 			if e.index == alav: alav = -1; alav_v = Vector2.ZERO; fundo_alav = false
 			if e.index == dedo:
 				if baixar and not e.canceled and mundo.h.mirar: mundo.troca_mira()
@@ -143,8 +174,7 @@ func clique(p: Vector2, i: int) -> void:
 		if n == "atira" and not mundo.h.mirar: return
 		botoes_pressionados[i]=n
 		match n:
-			"soca": mundo.soca()
-			"chuta": mundo.chuta()
+			"acao": iniciar_acao(i)
 			"mirar":
 				dedo=i
 				toque_mira=p
@@ -158,10 +188,15 @@ func clique(p: Vector2, i: int) -> void:
 	if mundo.h.mirar and dedo<0: dedo = i; baixar=false
 # Aceita o toque um pouco além do círculo. Nas bordas compartilhadas
 # vence o botão mais próximo, sem prioridade pela ordem dos comandos.
+func comandos() -> Array:
+	var lista := ["acao","mirar"]
+	if mundo.h.mirar: lista.append("atira")
+	if mundo.h.tiros<Mundo.PENTE or mundo.h.rec>0: lista.append("recarrega")
+	return lista
 func acao_em(p: Vector2) -> String:
 	var escolhido := ""
 	var melhor := 1.16
-	for nome in ["soca","chuta","mirar","atira","recarrega"]:
+	for nome in comandos():
 		var r := area(nome)
 		var distancia := p.distance_to(r.get_center())/(r.size.x*.5)
 		if distancia<melhor:
@@ -174,6 +209,7 @@ func dentro_botao(n:String,p:Vector2)->bool:
 func puxa(p: Vector2) -> void: var q := area("alavanca"); var v := (p - q.get_center()) / (q.size.x * .34); alav_v = v.limit_length(1); fundo_alav = v.length() > (1.05 if fundo_alav else 1.3)
 var teste := false
 func _process(dt: float) -> void:
+	avaliar_acao(false,mundo.h.morto>0 or fim>=0)
 	var T := func(a, b) -> float: return 1.0 if Input.is_physical_key_pressed(a) or Input.is_physical_key_pressed(b) else 0.0
 	var quieto: bool = mundo.mudo or not mundo.comecou; var V: AudioStreamPlayer = mundo.get_node("Vento"); if V.stream_paused != quieto: V.stream_paused = quieto
 	if not teste: mundo.direcao = (alav_v if alav >= 0 else Vector2(T.call(KEY_D, KEY_RIGHT) - T.call(KEY_A, KEY_LEFT), T.call(KEY_S, KEY_DOWN) - T.call(KEY_W, KEY_UP))) if mundo.comecou else Vector2.ZERO; mundo.correr = fundo_alav or Input.is_physical_key_pressed(KEY_SHIFT)
@@ -207,7 +243,19 @@ func botao_acao(n:String,h:Dictionary)->void:
 	p.draw_arc(c,r-5.5,PI*1.05,PI*1.93,30,Color("ffffff",.23 if disp else .10),1.6,true)
 	p.draw_arc(c,r-5.5,PI*.10,PI*.94,30,Color("090909",.25),1.8,true)
 	var d:=Vector2.ONE*r*(1.25 if principal else 1.21)
-	var icone:Texture2D=ICONES[n]
+	var figura:=n
+	if n=="acao":
+		if dono_acao==-1 and mundo.item_perto():
+			# Símbolo de coleta no lugar do punho.
+			p.draw_polyline(PackedVector2Array([c+Vector2(-.45,.20)*r,c+Vector2(-.45,.46)*r,c+Vector2(.45,.46)*r,c+Vector2(.45,.20)*r]),cor,r*.10,true)
+			p.draw_line(c-Vector2(0,.55)*r,c+Vector2(0,.19)*r,cor,r*.11,true)
+			p.draw_polyline(PackedVector2Array([c+Vector2(-.28,-.10)*r,c+Vector2(0,.19)*r,c+Vector2(.28,-.10)*r]),cor,r*.10,true)
+			return
+		figura="chuta" if h.chutando and h.soco>0 else "soca"
+		if dono_acao!=-1 and not consumido:
+			var t:=clampf(float(Time.get_ticks_msec()-inicio_acao)/SEGURAR_MS,0,1)
+			p.draw_arc(c,r-3,-PI*.5,-PI*.5+TAU*t,48,Color("e8c18d"),3*ui,true)
+	var icone:Texture2D=ICONES[figura]
 	p.draw_texture_rect(icone,Rect2(c-d/2+Vector2(0,1.2),d),false,Color("09090a",.30))
 	p.draw_texture_rect(icone,Rect2(c-d/2,d),false,cor)
 	if n=="recarrega" and h.rec>0:
@@ -222,13 +270,14 @@ func desenha() -> void:
 	c = area("cheia").get_center(); for a in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]: var o: Vector2 = c + a * 4.5 * z; P.draw_rect(Rect2(o - Vector2(.5 + maxf(0, a.x) * 2, .5) * z, Vector2(3, 1) * z), Color("f3ecd9",.83)); P.draw_rect(Rect2(o - Vector2(.5, .5 + maxf(0, a.y) * 2) * z, Vector2(1, 3) * z), Color("f3ecd9",.83))
 	if not mundo.comecou:
 		P.draw_rect(Rect2(Vector2.ZERO, size), Color("17141f", .72)); escreve("A Cabana na Mata", -118, 32, "d3dcc0"); escreve("Teste em PS1", -84, 16, "d3b48a")
-		var L := ["Alavanca: andar    Até o fim: correr", "Toque para mirar, arraste para ajustar"] if mundo.toque else ["WASD: andar    Shift: correr    E: socar    C: chutar", "Botão direito: mirar e soltar    Clique: atirar"]
+		var L := ["Alavanca: andar    Até o fim: correr", "Toque: soco    Segure: chute"] if mundo.toque else ["WASD: andar    Shift: correr    E: soco / segure: chute", "Botão direito: mirar e soltar    Clique: atirar"]
 		for i in L.size(): escreve(L[i], -52 + i * 26, 16, "d3dcc0")
 		for b in [["abre_cheia", "4a1a1c", "Jogar em tela cheia", 61], ["abre_assim", "333a3c", "Jogar sem tela cheia", 120]]: P.draw_rect(area(b[0]), Color("17141f")); P.draw_rect(area(b[0]).grow(-3 * gi()), Color(b[1])); escreve(b[2], b[3], 16, "d3dcc0")
 		return
 	for i in 4: P.draw_rect(Rect2((8 + i * 11) * k, 8 * k, 10 * k, 7 * k), Color("17141f")); P.draw_rect(Rect2((9 + i * 11) * k, 9 * k, 8 * k, 5 * k), Color("934a4c" if i < h.vida else "333a3c"))
 	var cheio := int((1 - h.rec / Mundo.RECARGA) * 12) if h.rec > 0 else int(h.tiros)
 	for i in 12: P.draw_rect(Rect2((8 + i * 4) * k, 18 * k, 4 * k, 9 * k), Color("17141f")); P.draw_rect(Rect2((9 + i * 4) * k, 19 * k, 2 * k, 7 * k), Color("d3b48a" if i < cheio else "333a3c"))
+	if mundo.h.get("aviso_item",0.0)>0: texto("Chave coletada",Vector2(size.x*.5,45*ui))
 	if mundo.toque and fim < 0:
 		var q := area("alavanca"); var centro := q.get_center(); var raio := q.size.x*.5
 		P.draw_circle(centro,raio,Color("17141f",.29),true,-1,true)
@@ -239,7 +288,7 @@ func desenha() -> void:
 		var manopla := centro+alav_v*raio*.59
 		P.draw_circle(manopla,raio*.32,Color("17141f",.38),true,-1,true)
 		P.draw_circle(manopla,raio*.28,Color("934a4c" if fundo_alav else "9b9a8b",.58),true,-1,true)
-		for n in ["chuta","soca","mirar","recarrega","atira"]:
+		for n in comandos():
 			botao_acao(n,h)
 
 	if h.dor > .55 and fim < 0:                                  # levou mordida: a borda da tela fecha em vermelho
