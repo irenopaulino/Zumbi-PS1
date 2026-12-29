@@ -8,7 +8,7 @@ func _ready() -> void:
 func tamanho() -> void: ponto = maxi(1, roundi(minf(size.y, size.x * .75) / 240)); fator = maxi(1, roundi(minf(size.y, size.x * .75)  / 240.0)) if mundo.no_pronto else ponto; dentro_da_casa(); $Tela.stretch_shrink = fator; ui = maxf(1, minf(size.x, size.y) / 400.0 if mundo.toque else size.y / 720.0); mundo.tamanho((size / fator).ceil()); sincroniza_tela_web()
 var la := false; var filtro_fora: Material; var filtro_dentro: ShaderMaterial
 func dentro_da_casa() -> void:                                   # la dentro: quadro mais fino e saida de video de console
-	la = mundo.dentro != null and mundo.dentro.ativo()
+	la = mundo.no_pronto or (mundo.dentro != null and mundo.dentro.ativo())   # a fazenda nova e a casa
 	if filtro_fora == null: filtro_fora = $Tela.material
 	if la:
 		if filtro_dentro == null: filtro_dentro = ShaderMaterial.new(); filtro_dentro.shader = load("res://codigo/video.gdshader")
@@ -177,7 +177,7 @@ func _input(e: InputEvent) -> void:
 		return
 	if e is InputEventKey and e.pressed and not e.echo:
 		if e.keycode == KEY_F: tela_cheia(); return
-		if not mundo.comecou: inicio(); return
+		if not mundo.comecou: inicio(true); return
 		if fim >= 0: fim = -1; mundo.nova(); return
 		match e.physical_keycode:
 			KEY_SPACE: mundo.atira()
@@ -314,6 +314,10 @@ func botao_acao(n:String,h:Dictionary)->void:
 	var figura:=n
 	if n=="acao":
 		if dono_acao==-1 and mundo.item_perto():
+			if mundo.perto_de_porta():                             # porta entreaberta
+				p.draw_rect(Rect2(c+Vector2(-.34,-.52)*r,Vector2(.68,1.04)*r),cor,false,r*.09,true)
+				p.draw_colored_polygon(PackedVector2Array([c+Vector2(-.34,-.52)*r,c+Vector2(.12,-.36)*r,c+Vector2(.12,.68)*r,c+Vector2(-.34,.52)*r]),cor); p.draw_circle(c+Vector2(.02,.14)*r,r*.055,Color("17141f"))
+				return
 			# Símbolo de coleta no lugar do punho.
 			p.draw_polyline(PackedVector2Array([c+Vector2(-.45,.20)*r,c+Vector2(-.45,.46)*r,c+Vector2(.45,.46)*r,c+Vector2(.45,.20)*r]),cor,r*.10,true)
 			p.draw_line(c-Vector2(0,.55)*r,c+Vector2(0,.19)*r,cor,r*.11,true)
@@ -346,15 +350,15 @@ func desenha() -> void:
 		P.draw_rect(Rect2(Vector2.ZERO, size), Color("17141f", .72)); escreve("A Cabana na Mata", -118, 32, "d3dcc0"); escreve("Teste em PS1", -84, 16, "d3b48a")
 		var L := ["Alavanca: andar    Até o fim: correr", "Toque: soco    Segure: chute"] if mundo.toque else ["WASD: andar    Shift: correr    E: soco / segure: chute", "Botão direito: mirar e soltar    Clique: atirar"]
 		for i in L.size(): escreve(L[i], -52 + i * 26, 16, "d3dcc0")
-		for b in [["abre_cheia", "4a1a1c", "Ver a fazenda nova", 61], ["abre_assim", "333a3c", "Jogar o resto do jogo", 120]]: P.draw_rect(area(b[0]), Color("17141f")); P.draw_rect(area(b[0]).grow(-3 * gi()), Color(b[1])); escreve(b[2], b[3], 16, "d3dcc0")
+		for b in [["abre_cheia", "4a1a1c", "Jogar", 61], ["abre_assim", "333a3c", "Mapa antigo (cabana)", 120]]: P.draw_rect(area(b[0]), Color("17141f")); P.draw_rect(area(b[0]).grow(-3 * gi()), Color(b[1])); escreve(b[2], b[3], 16, "d3dcc0")
 		return
 	for i in 4: P.draw_rect(Rect2((8 + i * 11) * k, 8 * k, 10 * k, 7 * k), Color("17141f")); P.draw_rect(Rect2((9 + i * 11) * k, 9 * k, 8 * k, 5 * k), Color("934a4c" if i < h.vida else "333a3c"))
 	var cheio := int((1 - h.rec / mundo.demora()) * mundo.pente()) if h.rec > 0 else int(h.tiros)
 	if h.get("arma", 0) == 1: for i in 5: P.draw_rect(Rect2((8 + i * 8) * k, 18 * k, 7 * k, 9 * k), Color("17141f")); P.draw_rect(Rect2((9 + i * 8) * k, 19 * k, 5 * k, 5 * k), Color("9a3a30" if i < cheio else "333a3c")); P.draw_rect(Rect2((9 + i * 8) * k, 24 * k, 5 * k, 2 * k), Color("d3a85a" if i < cheio else "333a3c"))
 	else: for i in 12: P.draw_rect(Rect2((8 + i * 4) * k, 18 * k, 4 * k, 9 * k), Color("17141f")); P.draw_rect(Rect2((9 + i * 4) * k, 19 * k, 2 * k, 7 * k), Color("d3b48a" if i < cheio else "333a3c"))
 	texto(str(h.reserva), Vector2(70 * k, 27 * k))
-	if mundo.comecou and fim < 0: var meta := mundo.laco.objetivo(); if meta != "": var tam := 16 * maxi(1, roundi(17 * ui / 16.0)); var larg := fonte.get_string_size(meta, 0, -1, tam).x; P.draw_rect(Rect2((size.x - larg) * .5 - 8 * ui, 20 * ui - tam * .6, larg + 16 * ui, tam * 1.2), Color(.09, .08, .12, .75)); texto(meta, Vector2(size.x * .5, 20 * ui), "f0dcae")
-	if mundo.h.get("aviso_item",0.0)>0: texto(h.get("aviso_texto",""),Vector2(size.x*.5,45*ui))
+	if mundo.comecou and fim < 0: var meta := mundo.laco.objetivo(); if meta != "": var tam := 16 * maxi(1, roundi(17 * ui / 16.0)); var larg := fonte.get_string_size(meta, 0, -1, tam).x; var yy := 20 * ui if size.x > size.y else area("som").end.y + 14 * ui; P.draw_rect(Rect2((size.x - larg) * .5 - 8 * ui, yy - tam * .6, larg + 16 * ui, tam * 1.2), Color(.09, .08, .12, .75)); texto(meta, Vector2(size.x * .5, yy), "f0dcae")
+	if mundo.h.get("aviso_item",0.0)>0: texto(h.get("aviso_texto",""),Vector2(size.x*.5,45*ui if size.x>size.y else area("som").end.y+40*ui))
 	if mundo.toque and fim < 0:
 		var q := area("alavanca"); var centro := q.get_center(); var raio := q.size.x*.5
 		P.draw_circle(centro,raio,Color("17141f",.29),true,-1,true)

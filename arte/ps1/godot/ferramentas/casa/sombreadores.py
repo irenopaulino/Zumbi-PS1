@@ -25,3 +25,8 @@ for n in('gente','zumbi'):
     s=s.replace('void vertex()','uniform vec3 s_dir[3]; uniform vec3 s_cor[3]; uniform vec3 s_amb = vec3(.27, .30, .27);\nvec3 sala(vec3 n) { vec3 c = s_amb; for (int i = 0; i < 3; i++) c += s_cor[i] * max(dot(n, s_dir[i]) * .72 + .28, 0.); return c; }\nvoid vertex()',1)
     s=s.replace('void fragment()',CONSOLE+'void fragment()',1); k=s.rindex('}'); s=s[:k]+'\tALBEDO = console(ALBEDO, FRAGCOORD.xy);\n}\n'
     s=re.sub(r'alcance = vec2\([^;]*;','alcance = vec2(40., 90.);',s); s=s.replace('// Gente: igual ao cenario','// GERADO por ferramentas/casa/sombreadores.py. Gente: igual ao cenario'); open(C+n+'_dentro.gdshader','w').write(s)
+# ---- fora: a fazenda nova e quem anda por ela
+CEN=open(C+'fazenda.gdshader').read(); open(C+'fazenda_cheia.gdshader','w').write(CEN.replace(' if (c.a < .45) discard;','').replace('shader_type spatial;','shader_type spatial;\n// GERADO de fazenda.gdshader: sem recorte, mais leve no celular.'))
+for n in('gente','zumbi'):
+    s=open(C+n+'.gdshader').read().replace('filter_nearest_mipmap','filter_linear_mipmap').replace('void fragment()',CONSOLE+'void fragment()',1); k=s.rindex('}'); s=s[:k]+'\tALBEDO = console(ALBEDO, FRAGCOORD.xy);\n}\n'
+    open(C+n+'_fora.gdshader','w').write(s.replace('shader_type spatial;','shader_type spatial;\n// GERADO por ferramentas/casa/sombreadores.py',1))

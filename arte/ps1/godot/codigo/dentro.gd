@@ -123,8 +123,7 @@ func recolhe_mortos() -> void:
 	guardados[sala] = m.zumbis; m.zumbis = []
 func sai(por: int) -> void:
 	recolhe_mortos(); nos[sala].pai.visible = false; sala = -1; devolve()
-	m.h.p = FUNDOS if por == -2 else fora.p; m.h.giro = PI if por == -2 else 0.0; m.h.v = Vector2.ZERO; m.h.empurra = Vector2.ZERO; m.atual = -1
-	if por == -2: m.no_pronto = false
+	m.h.p = fora.p if por != -2 else Pronto.FUNDOS if m.no_pronto else FUNDOS; m.h.giro = (PI / 2 if m.no_pronto else PI) if por == -2 else 0.0; m.h.v = Vector2.ZERO; m.h.empurra = Vector2.ZERO; m.atual = -1
 	for z in m.zumbis: z.g.visible = true; z.sombra.visible = true
 	despe(m.homem); mudou.emit(); m.camera(0.0)
 func devolve() -> void: ceu_escuro(false); m.barreira = fora.barreira; m.caixas = fora.caixas; m.redondos = fora.redondos; m.zumbis = fora.zumbis

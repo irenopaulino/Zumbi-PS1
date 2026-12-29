@@ -62,7 +62,7 @@ func escura(m: Malha) -> void: for k in m.c.size(): m.c[k] *= Color(.7, .68, .68
 func abre() -> void:                                             # tela em pé: abre para os lados, senão o homem some
 	if dentro and dentro.ativo():
 		var pe := razao < 1.4; cam.keep_aspect = Camera3D.KEEP_WIDTH if pe else Camera3D.KEEP_HEIGHT; var v: float = Dentro.cameras()[maxi(0, atual)][2]; cam.fov = minf(74, v * 1.45) if pe else v; return
-	if no_pronto: cam.keep_aspect = Camera3D.KEEP_HEIGHT; cam.fov = Pronto.ABERTURA; return
+	if no_pronto: cam.keep_aspect = Camera3D.KEEP_HEIGHT; cam.fov = 52.0 if razao < 1.0 else Pronto.ABERTURA; cam.far = 110; return
 	var em_pe := razao < 1.4; cam.keep_aspect = Camera3D.KEEP_WIDTH if em_pe else Camera3D.KEEP_HEIGHT; var a: float = CAMERAS[maxi(0, atual)][2]; cam.fov = rad_to_deg(2 * atan(tan(deg_to_rad(a) / 2) * 1.4)) if em_pe else a
 var razao := 1.78
 func tamanho(t: Vector2) -> void:
@@ -232,7 +232,9 @@ func achado() -> Node3D:
 
 const PORTA_MATA := Vector2(41.95, -137.4)
 const PE_DA_ESCADA := Vector2(90.75, -63.7)
-func porta_da_fazenda() -> bool: return no_pronto and not dentro.ativo() and h.p.distance_to(Pronto.PORTA) <= 1.1
+func porta_da_fazenda() -> bool: return no_pronto and not dentro.ativo() and h.p.distance_to(Pronto.PORTA) <= 1.5
+func perto_de_porta() -> bool: return porta_da_fazenda() or porta_dos_fundos() or (dentro.ativo() and str(dentro.perto().slice(0, 1)) == str(["porta"]))
+func porta_dos_fundos() -> bool: return no_pronto and not dentro.ativo() and h.p.distance_to(Pronto.FUNDOS) <= 1.3
 func passagem() -> Vector2:                                      # para onde a porta perto leva (zero = nenhuma)
 	if h.p.distance_to(PORTA_MATA) <= .9: return Vector2(91.6, -63.8)
 	if h.p.distance_to(PE_DA_ESCADA) <= .7: return Vector2(PORTA_MATA.x, -136.9)
@@ -240,7 +242,7 @@ func passagem() -> Vector2:                                      # para onde a p
 
 func item_perto() -> bool:
 	if dentro.ativo(): return not dentro.perto().is_empty()
-	if porta_da_fazenda(): return true
+	if porta_da_fazenda() or porta_dos_fundos(): return true
 	if passagem() != Vector2.ZERO or not laco.perto().is_empty(): return true
 	return (chave.visible and h.p.distance_to(Vector2(chave.position.x,chave.position.z))<=.68) or achado() != null
 
@@ -248,6 +250,10 @@ func pegar_item() -> bool:
 	if not dentro.vez.is_empty() or not dentro.ver.is_empty(): return true
 	if not item_perto(): return false
 	if dentro.ativo(): return dentro.usa()
+	if porta_dos_fundos():
+		if dentro.tem("corrente"): dentro.viaja(Dentro.COZINHA, Vector2(4.5, .75), 0.0)
+		else: toca("seco"); laco.avisa("Trancada por dentro")
+		return true
 	if porta_da_fazenda(): dentro.viaja(Dentro.SALA, Vector2(1.55, 4.9), PI); return true
 	var vai := passagem()
 	if vai != Vector2.ZERO:
@@ -282,16 +288,17 @@ func nova() -> void:
 	laco.nova()
 	if no_pronto: entra_pronto()
 	if la_dentro: dentro.renasce()
-static var lisos := {}
 func entra_pronto() -> void:
-	h.p = Pronto.COMECO; h.giro = PI; atual = -1; camera(0.0)
+	h.p = Pronto.COMECO; h.giro = PI; atual = -1; pronto.qual = -1; camera(0.0)
 	for p in Pronto.MORTOS: nasce(p)
-	for m in lista:                                              # luz e neblina da fazenda nova em quem anda por ela
+	for m in lista:
+		if m in Pronto.tintas.values() or m in Dentro.tintas.values(): continue
+		# luz e neblina da fazenda nova em quem anda por ela
 		m.set_shader_parameter("neblina", NEBLINA); m.set_shader_parameter("alcance", Vector2(10, 62)); m.set_shader_parameter("tom", Vector3.ONE)
-		if m.shader.resource_path.get_file() in ["gente.gdshader", "zumbi.gdshader"]:      # pele e pano lisos, sem quadradinho
-			var n: String = m.shader.resource_path
-			if not lisos.has(n): var sh := Shader.new(); sh.code = m.shader.code.replace("filter_nearest_mipmap", "filter_nearest"); lisos[n] = sh
-			m.shader = lisos[n]
+		for n in ["gente", "zumbi"]:                             # pele e pano lisos, sem quadradinho
+			if m.shader.resource_path.get_file() == n + ".gdshader":
+				m.shader = load("res://codigo/%s_fora.gdshader" % n); var t: Texture2D = m.get_shader_parameter("tex")
+				for q in ["homem", "zumbi"]: if t and t.resource_path.ends_with("arte/%s.png" % q): m.set_shader_parameter("tex", load("res://arte/dentro/pele_%s.png" % q))
 	pronto.mostra(atual)
 var nascidos := 0
 # a câmera do momento mostra quem está em pé neste ponto?
@@ -376,6 +383,7 @@ func camera_original() -> void:                                           # cort
 func camera(dt: float) -> void:
 	var anterior := atual
 	camera_original()
+	if no_pronto and not dentro.ativo(): pronto.segue(cam, atual, h.p, dt, h.mirar, razao)
 	serra.visible = h.p.x < 80.0; serra.segue(cam.position)
 	if atual != anterior:
 		if anterior >= 0: quadro.restante=.30
@@ -810,7 +818,6 @@ func zumbi(z: Dictionary, dt: float) -> void:
 func e_longe(p: Vector3) -> float: return cam.global_position.distance_to(p) * .8
 func riscos() -> void:                                           # laser, clarão e sangue
 	risco.clear_surfaces(); var arma: bool = h.mirar and h.sobe >= .85 and h.rec <= 0 and h.morto <= 0 and h.soco <= 0 and comecou
-	if no_pronto: cam.h_offset = 0; cam.v_offset = 0                # o fundo é uma imagem: a câmera não pode sair do lugar
 	if arma:
 		var b := homem.boca(); var ate: Vector3 = ponto_laser
 		risco.surface_begin(Mesh.PRIMITIVE_LINES); risco.surface_set_color(Color("ff2929")); risco.surface_add_vertex(b); risco.surface_set_color(Color("ff2929")); risco.surface_add_vertex(ate); risco.surface_end()

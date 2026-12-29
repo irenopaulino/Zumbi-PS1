@@ -89,5 +89,5 @@ func executa() -> void:
 	# morrer lá dentro
 	m.h.vida = 0; m.h.morto = .01; await espera(200); m.nova(); P.fim = -1; await espera(2); verifica(D.sala == Dentro.SALA and m.h.vida == 4 and D.tem("doze") and D.tem("alicate"), "morreu: volta na porta da sala com o que achou"); limpa()
 	verifica(await porta(0) and await porta(1), "volta à cozinha"); limpa(); vai(Vector2(4.5, .34)); m.pegar_item(); verifica(D.tem("corrente"), "corta a corrente"); m.pegar_item(); await espera(50)
-	verifica(not D.ativo() and m.h.p.distance_to(Dentro.FUNDOS) < .6 and not m.no_pronto, "sai pelos fundos, na trilha"); verifica(m.barreira.size() > 20 and Fazenda.prende(m.h.p).distance_to(m.h.p) < .3, "lá fora tudo no lugar")
+	verifica(not D.ativo() and m.h.p.distance_to(Pronto.FUNDOS) < .6 and m.no_pronto and m.pronto.tela.visible, "sai pela porta da cozinha, do lado da casa"); verifica(m.porta_dos_fundos() and m.pegar_item(), "e pode voltar por ela"); await espera(50); verifica(D.sala == Dentro.COZINHA, "de novo na cozinha"); m.pegar_item(); await espera(50); verifica(Fazenda.prende(m.h.p).distance_to(m.h.p) < .3, "lá fora tudo no lugar")
 	print("falhas ", falhas); quit(1 if falhas else 0)

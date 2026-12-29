@@ -113,6 +113,7 @@ func nova() -> void:
 func objetivo() -> String:
 	var p: Vector2 = m.h.p
 	if m.dentro.ativo(): return m.dentro.objetivo()
+	if m.no_pronto: return "Abra a porta" if m.porta_da_fazenda() or m.porta_dos_fundos() else "" if m.dentro.tem("corrente") else "Entre na casa pela varanda"
 	if p.x > 80.0 or (p.x >= 18.0 and p.y < -23.0): return ""
 	if not m.h.get("chave", false): return "Ache a chave do portão na cabana"
 	if p.x < 18.0: return "Vá até a fazenda"
