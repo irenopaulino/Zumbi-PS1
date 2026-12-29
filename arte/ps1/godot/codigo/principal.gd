@@ -1,11 +1,11 @@
 extends Control
 ## Tela, controles e painel da cena PS1.
 @onready var mundo: Mundo = $Tela/Janela/Mundo
-var ponto := 3; var ui := 1.0; var alav := -1; var alav_v := Vector2.ZERO; var fundo_alav := false; var dedo := -1; var fim := -1; var recado := 0.0; var fonte: FontFile = load("res://arte/mortos.ttf")
+var ponto := 3; var fator := 3; var ui := 1.0; var alav := -1; var alav_v := Vector2.ZERO; var fundo_alav := false; var dedo := -1; var fim := -1; var recado := 0.0; var fonte: FontFile = load("res://arte/mortos.ttf")
 func _ready() -> void:
 	fonte.antialiasing = TextServer.FONT_ANTIALIASING_NONE; fonte.hinting = TextServer.HINTING_NONE; fonte.subpixel_positioning = TextServer.SUBPIXEL_POSITIONING_DISABLED
 	mundo.toque = DisplayServer.is_touchscreen_available() and OS.has_feature("mobile") or OS.has_feature("web_android") or OS.has_feature("web_ios"); mundo.morreu.connect(func(n): fim = n); get_viewport().size_changed.connect(tamanho); tamanho(); prepara_tela_web(); $Painel.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR; $Painel.draw.connect(desenha)
-func tamanho() -> void: ponto = maxi(1, roundi(minf(size.y, size.x * .75) / 240)); $Tela.stretch_shrink = ponto; ui = maxf(1, minf(size.x, size.y) / 400.0 if mundo.toque else size.y / 720.0); mundo.tamanho((size / ponto).ceil()); sincroniza_tela_web()
+func tamanho() -> void: ponto = maxi(1, roundi(minf(size.y, size.x * .75) / 240)); fator = maxi(1, roundi(minf(size.y, size.x * .75) / 460)) if mundo.no_pronto else ponto; $Tela.stretch_shrink = fator; ($Tela.material as ShaderMaterial).set_shader_parameter("forca", 0.0 if mundo.no_pronto else .45); ($Tela.material as ShaderMaterial).set_shader_parameter("tons", 255.0 if mundo.no_pronto else 31.0); ui = maxf(1, minf(size.x, size.y) / 400.0 if mundo.toque else size.y / 720.0); mundo.tamanho((size / fator).ceil()); sincroniza_tela_web()
 func gi() -> float: return maxf(.8, minf(size.x / 440, size.y / 330))
 var botoes_pressionados := {}
 var toque_mira := Vector2.ZERO
@@ -47,7 +47,7 @@ func prepara_tela_web() -> void:
 		if args[0]=="play":
 			if args[1]: mundo.toque=true
 			tamanho()
-			inicio()
+			inicio(true)
 		else: recado=5.0)
 	JavaScriptBridge.get_interface("window").retornoJogo = retorno_web
 	JavaScriptBridge.eval("""
@@ -86,7 +86,8 @@ func sincroniza_tela_web() -> void:
 		var r:=area(nome)
 		areas.append([r.position.x/size.x,r.position.y/size.y,r.size.x/size.x,r.size.y/size.y])
 	JavaScriptBridge.eval("window.layoutJogo("+JSON.stringify(areas)+")",true)
-func inicio() -> void:
+func inicio(nova_fazenda := false) -> void:
+	if nova_fazenda: mundo.no_pronto = true; tamanho(); mundo.nova()
 	mundo.comecou = true
 	sincroniza_tela_web()
 func tela_cheia() -> void:
@@ -136,7 +137,7 @@ func _input(e: InputEvent) -> void:
 		if not mundo.toque:
 			if mundo.h.mirar:
 				mundo.quadro.arrastar(e.relative / size.y)
-			else: mundo.alvo = e.position / ponto
+			else: mundo.alvo = e.position / fator
 	elif e is InputEventMouseButton and e.pressed and not (mundo.toque and e.device == -1):
 		if e.button_index == MOUSE_BUTTON_RIGHT and mundo.comecou and fim < 0: mundo.troca_mira()
 		elif e.button_index == MOUSE_BUTTON_LEFT: mundo.toque = false; clique(e.position, -1)
@@ -162,12 +163,12 @@ func clique(p: Vector2, i: int) -> void:
 	if area("cheia").has_point(p): tela_cheia(); return
 	if area("som").has_point(p): mundo.mudo = not mundo.mudo; return
 	if not mundo.comecou:
-		if area("abre_cheia").has_point(p): tela_cheia(); inicio()
+		if area("abre_cheia").has_point(p): tela_cheia(); inicio(true)
 		elif area("abre_assim").has_point(p): inicio()
 		return
 	if fim >= 0: fim = -1; mundo.nova(); return
 	if i < 0:
-		if not mundo.h.mirar: mundo.alvo = p / ponto
+		if not mundo.h.mirar: mundo.alvo = p / fator
 		mundo.atira()
 		return
 	if dentro_botao("alavanca",p): alav = i; puxa(p); return
@@ -282,7 +283,7 @@ func desenha() -> void:
 		P.draw_rect(Rect2(Vector2.ZERO, size), Color("17141f", .72)); escreve("A Cabana na Mata", -118, 32, "d3dcc0"); escreve("Teste em PS1", -84, 16, "d3b48a")
 		var L := ["Alavanca: andar    Até o fim: correr", "Toque: soco    Segure: chute"] if mundo.toque else ["WASD: andar    Shift: correr    E: soco / segure: chute", "Botão direito: mirar e soltar    Clique: atirar"]
 		for i in L.size(): escreve(L[i], -52 + i * 26, 16, "d3dcc0")
-		for b in [["abre_cheia", "4a1a1c", "Jogar em tela cheia", 61], ["abre_assim", "333a3c", "Jogar sem tela cheia", 120]]: P.draw_rect(area(b[0]), Color("17141f")); P.draw_rect(area(b[0]).grow(-3 * gi()), Color(b[1])); escreve(b[2], b[3], 16, "d3dcc0")
+		for b in [["abre_cheia", "4a1a1c", "Ver a fazenda nova", 61], ["abre_assim", "333a3c", "Jogar o resto do jogo", 120]]: P.draw_rect(area(b[0]), Color("17141f")); P.draw_rect(area(b[0]).grow(-3 * gi()), Color(b[1])); escreve(b[2], b[3], 16, "d3dcc0")
 		return
 	for i in 4: P.draw_rect(Rect2((8 + i * 11) * k, 8 * k, 10 * k, 7 * k), Color("17141f")); P.draw_rect(Rect2((9 + i * 11) * k, 9 * k, 8 * k, 5 * k), Color("934a4c" if i < h.vida else "333a3c"))
 	var cheio := int((1 - h.rec / Mundo.RECARGA) * 12) if h.rec > 0 else int(h.tiros)
@@ -307,10 +308,10 @@ func desenha() -> void:
 		var b := roundf((h.dor - .55) / .35 * 9) * k
 		for r in [Rect2(0, 0, size.x, b), Rect2(0, size.y - b, size.x, b), Rect2(0, 0, b, size.y), Rect2(size.x - b, 0, b, size.y)]: P.draw_rect(r, Color("6a1a1c", .85))
 	if fim < 0 and h.morto <= 0 and h.mirar:
-		var p: Vector2 = mundo.alvo.floor() * k; var a := (2 if h.quem else 4) + roundi(h.coice*4.0)
+		var p: Vector2 = mundo.alvo.floor() * float(fator); var a := (2 if h.quem else 4) + roundi(h.coice*4.0)
 		for g in [[Color("17141f"), 1], [Color("fcccc5"), 0]]: for q in [-a - 4, a + 1]: P.draw_rect(Rect2(p + Vector2(q - g[1], -g[1]) * k, Vector2(4 + 2 * g[1], 1 + 2 * g[1]) * k), g[0]); P.draw_rect(Rect2(p + Vector2(-g[1], q - g[1]) * k, Vector2(1 + 2 * g[1], 4 + 2 * g[1]) * k), g[0])
 	if h.get("acertou", 0.0) > 0 and h.mirar:                    # marca de acerto em volta da mira
-		var p: Vector2 = mundo.alvo.floor() * k
+		var p: Vector2 = mundo.alvo.floor() * float(fator)
 		for a in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:
 			for j in 3: P.draw_rect(Rect2(p + a * (4 + j) * k, Vector2(k, k)), Color("e0474c"))
 	if recado > 0: texto("Este aparelho não deixa abrir em tela cheia.", Vector2(size.x / 2, 60 * ui))

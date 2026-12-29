@@ -16,6 +16,7 @@ const AREAS := [Rect2(-10.6, -4.6, 29.0, 11.2), Rect2(17.0, 1.4, 21.0, 5.0), Rec
 	Rect2(41.6, -19.9, 7.5, 9.8),                                                # a frente do celeiro
 	Rect2(90.0, -70.0, 9.0, 7.0)]                                               # o porão (fica à parte)
 static func prende(p: Vector2) -> Vector2:
+	if Pronto.no_pronto(p): return Pronto.prende(p)
 	var melhor := p; var d := INF
 	for a in AREAS:
 		var q: Vector2 = p.clamp(a.position, a.end)

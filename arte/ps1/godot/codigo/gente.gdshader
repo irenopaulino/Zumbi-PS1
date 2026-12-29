@@ -7,6 +7,7 @@ uniform float torta = 0.;
 uniform vec3 neblina : source_color = vec3(.64, .70, .62);
 uniform vec2 alcance = vec2(8., 34.);
 uniform float apaga = 0.;
+uniform vec3 tom = vec3(1.);            // luz do lugar
 uniform vec4 clarao = vec4(0.);      // onde a arma acabou de brilhar, e quanto
 varying vec3 v_uv; varying vec3 v_luz; varying float v_nev;
 void vertex() {
@@ -20,5 +21,5 @@ void vertex() {
 }
 void fragment() {
 	vec4 c = texture(tex, v_uv.xy / v_uv.z);
-	if (c.a < .5) discard; ALBEDO = mix(c.rgb * v_luz, neblina, v_nev) + vec3(apaga, 0., 0.);
+	if (c.a < .5) discard; ALBEDO = mix(c.rgb * v_luz * tom, neblina, v_nev) + vec3(apaga, 0., 0.);
 }

@@ -60,13 +60,14 @@ static func tex(n: String) -> Texture2D: return load("res://arte/%s.png" % n)
 func poe(m: Malha, t: String, sh := "ps1") -> MeshInstance3D: var o := MeshInstance3D.new(); o.mesh = m.pronta(); o.material_override = material(tex(t), sh); add_child(o); return o
 func escura(m: Malha) -> void: for k in m.c.size(): m.c[k] *= Color(.7, .68, .68)                 # madeira velha, no tom da cabana 2D
 func abre() -> void:                                             # tela em pé: abre para os lados, senão o homem some
+	if no_pronto: cam.keep_aspect = Camera3D.KEEP_HEIGHT; cam.fov = Pronto.ABERTURA; return
 	var em_pe := razao < 1.4; cam.keep_aspect = Camera3D.KEEP_WIDTH if em_pe else Camera3D.KEEP_HEIGHT; var a: float = CAMERAS[maxi(0, atual)][2]; cam.fov = rad_to_deg(2 * atan(tan(deg_to_rad(a) / 2) * 1.4)) if em_pe else a
 var razao := 1.78
 func tamanho(t: Vector2) -> void:
 	tela = t; razao = t.x / t.y; abre(); for m in lista: m.set_shader_parameter("grade", t)
 
 func _ready() -> void:
-	lista = []; materiais_cenario = []; cam.near = .08; cam.far = 66; add_child(cam); cam.make_current(); chao(); cabana(); carro(); poco(); mata(); fazenda(); serra = Serra.new(); add_child(serra)
+	lista = []; materiais_cenario = []; cam.near = .08; cam.far = 66; add_child(cam); cam.make_current(); chao(); cabana(); carro(); poco(); mata(); fazenda(); serra = Serra.new(); add_child(serra); pronto = Pronto.new(); add_child(pronto); caixas.append_array(Pronto.solidos()); redondos.append_array(Pronto.TRATOR)
 	var im := Image.create(1, 1, false, Image.FORMAT_RGB8); im.fill(Color("6a2a2a")); tinta_sangue = material(ImageTexture.create_from_image(im)); tinta_sangue.render_priority = 0
 	laser.mesh = risco; var ml := StandardMaterial3D.new(); ml.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; ml.vertex_color_use_as_albedo = true; ml.vertex_color_is_srgb = true; ml.cull_mode = BaseMaterial3D.CULL_DISABLED; laser.material_override = ml; laser.extra_cull_margin = 90; laser.layers = 1; add_child(laser)
 	for n in ["tiro", "seco", "tira", "poe", "acerta", "passo", "golpe", "soco", "cabeca", "capsula", "passo0", "passo1", "passo2", "corpo", "dor", "geme0", "geme1", "geme2"]: sons[n] = load("res://som/%s.wav" % n)
@@ -164,6 +165,7 @@ func mata() -> void:                                             # pinheiros: pl
 	poe(m, "mato")
 
 var laco: Laco
+var pronto: Pronto; var no_pronto := false                       # a fazenda nova, em cenário pronto
 var serra: Serra
 var faz: Fazenda; var porta_fechada := Rect2(16.85, 1.4, .3, 4.8)
 func fazenda() -> void:
@@ -258,8 +260,20 @@ func nova() -> void:
 	zumbis = []; gotas = []; fagulhas = []; for n in nodoas: n.queue_free()
 	nodoas = []; faz.aberto = false; faz.abertura = 0.0; if not barreira.has(porta_fechada): barreira.append(porta_fechada)
 	homem = Gente.new(); add_child(homem); homem.monta(tex("homem")); h = {p = Vector2(.2, 3.2), v = Vector2.ZERO, giro = 0.0, fase = .25, vida = 4, tiros = PENTE, reserva = RESERVA, rec = 0.0, mira = 0.0, mirar = false, sobe = 0.0, espera = 0.0, coice = 0.0, soco = 0.0, chutando = false, golpe = 0, bateu = false, dor = 0.0, morto = 0.0, empurra = Vector2.ZERO, corre = false, sombra = mancha(Vector3.ZERO, Vector2(.95, .7)), alvo3 = Vector3(3, 1, 3), a = Vector3(3, 1, 3), quem = null, mortos = 0}
-	quadro = preload("res://codigo/camera_ancorada.gd").new(); atual=-1; camera(0.0); for p in [Vector2(-6.8, 3.4), Vector2(9.6, 2.6), Vector2(2.4, -4.4)]: nasce(p)
+	quadro = preload("res://codigo/camera_ancorada.gd").new(); atual=-1; camera(0.0); for p in ([] if no_pronto else [Vector2(-6.8, 3.4), Vector2(9.6, 2.6), Vector2(2.4, -4.4)]): nasce(p)
 	laco.nova()
+	if no_pronto: entra_pronto()
+static var lisos := {}
+func entra_pronto() -> void:
+	h.p = Pronto.COMECO; h.giro = PI; atual = -1; camera(0.0)
+	for p in Pronto.MORTOS: nasce(p)
+	for m in lista:                                              # luz e neblina da fazenda nova em quem anda por ela
+		m.set_shader_parameter("neblina", Color(.62, .63, .61)); m.set_shader_parameter("alcance", Vector2(9, 95)); m.set_shader_parameter("tom", Vector3(.80, .77, .72))
+		if m.shader.resource_path.get_file() in ["gente.gdshader", "zumbi.gdshader"]:      # pele e pano lisos, sem quadradinho
+			var n: String = m.shader.resource_path
+			if not lisos.has(n): var sh := Shader.new(); sh.code = m.shader.code.replace("filter_nearest_mipmap", "filter_linear_mipmap"); lisos[n] = sh
+			m.shader = lisos[n]
+	pronto.mostra(atual)
 var nascidos := 0
 func nasce(p: Vector2) -> void: var g := Gente.new(); add_child(g); var tipo := "podre" if FileAccess.file_exists("res://gente/podre.json") and (nascidos % 2 == 0) else "zumbi"; nascidos += 1; g.monta(tex(tipo), .88, false, tipo, [0,4,1,2][(nascidos - 1) % 4]); zumbis.append({g = g, p = p, giro = 0.0, fase = randf(), vida = 4.0, dor = 0.0, bote = 0.0, cai = 0.0, geme = randf_range(1, 5), vel = randf_range(.9, 1.15), manca = 0.0, v = Vector2.ZERO, empurra = Vector2.ZERO, sombra = mancha(Vector3.ZERO, Vector2(.95, .7))})
 func anda_para(p: Vector2, d: Vector2, r: float) -> Vector2:     # encosta e escorrega
@@ -327,11 +341,13 @@ func alvo_soco(olha: Vector2, alcance: float) -> Dictionary:
 		alvo0 = z; dist = e.length()
 	return alvo0
 func camera_original() -> void:                                           # corte seco quando ele sai da área da câmera
+	var CAMERAS: Array = Pronto.CAMERAS if no_pronto else Mundo.CAMERAS
 	if atual >= 0 and (CAMERAS[atual][3] as Rect2).grow(.45).has_point(h.p): return
 	var n := maxi(0, atual)
 	for k in CAMERAS.size(): if CAMERAS[k][3].has_point(h.p): n = k; break
 	if n == atual: return
 	atual = n; var c: Array = CAMERAS[n]; cam.position = c[0]; cam.look_at(c[1]); abre()
+	if no_pronto: pronto.mostra(atual)
 	for o in placas: var d: Vector3 = cam.position - o.position; o.rotation.y = atan2(d.x, d.z)
 func camera(dt: float) -> void:
 	var anterior := atual
@@ -712,6 +728,7 @@ func zumbi(z: Dictionary, dt: float) -> void:
 func e_longe(p: Vector3) -> float: return cam.global_position.distance_to(p) * .8
 func riscos() -> void:                                           # laser, clarão e sangue
 	risco.clear_surfaces(); var arma: bool = h.mirar and h.sobe >= .85 and h.rec <= 0 and h.morto <= 0 and h.soco <= 0 and comecou
+	if no_pronto: cam.h_offset = 0; cam.v_offset = 0                # o fundo é uma imagem: a câmera não pode sair do lugar
 	if arma:
 		var b := homem.boca(); var ate: Vector3 = ponto_laser
 		if h.quem == null: for c in caixas: var q = c.intersects_segment(b, ate); if q != null and c.size.y > 1.9 and not c.has_point(b): ate = q      # o feixe para na parede da cabana

@@ -8,6 +8,7 @@ const ESCADA := Rect2(-2.45, 1.44, 1.2, .66)
 var sts := {}
 
 static func altura(p: Vector2) -> float:
+	if Pronto.no_pronto(p): return Pronto.altura(p)
 	if VARANDA.has_point(p): return PISO
 	if p.x >= ESCADA.position.x and p.x <= ESCADA.end.x and p.y >= VARANDA.end.y and p.y <= ESCADA.end.y: return PISO * (ESCADA.end.y - p.y) / ESCADA.size.y
 	for par in [[Fazenda.VARANDA2, Fazenda.ESCADA2, Fazenda.PISO2]]:

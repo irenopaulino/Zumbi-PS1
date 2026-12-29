@@ -7,6 +7,7 @@ uniform float torta = 0.;
 uniform vec3 neblina : source_color = vec3(.64, .70, .62);
 uniform vec2 alcance = vec2(8., 34.);
 uniform float apaga = 0.;
+uniform vec3 tom = vec3(1.);            // luz do lugar
 uniform int variante = 0;
 uniform bool roupa_extra = false;
 uniform vec4 clarao = vec4(0.);      // onde a arma acabou de brilhar, e quanto
@@ -94,5 +95,5 @@ void fragment() {
 			cor = mix(cor,cor * vec3(.51,.31,.34), boca * .67);
 		}
 	}
-	ALBEDO = mix(cor * v_luz, neblina, v_nev) + vec3(apaga, 0., 0.);
+	ALBEDO = mix(cor * v_luz * tom, neblina, v_nev) + vec3(apaga, 0., 0.);
 }
