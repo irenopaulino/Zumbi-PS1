@@ -407,7 +407,28 @@ func mirado() -> void:
 		if z.vida <= 0: continue
 		for k in [[Gente.CABECA, .15, .10], [Gente.PEITO, .24, .08], [Gente.PELVE, .22, 0.0], [Gente.BRACO_D,.105,0.0],[Gente.BRACO_E,.105,0.0],[Gente.ANTE_D,.095,0.0],[Gente.ANTE_E,.095,0.0],[Gente.COXA_D,.12,-.15],[Gente.COXA_E,.12,-.15],[Gente.CANELA_D, .16, 0.0], [Gente.CANELA_E, .16, 0.0]]:
 			var c: Vector3 = z.g.esq.global_transform * z.g.esq.get_bone_global_pose(k[0]) * Vector3(0, k[2], 0); var t := (c - o).dot(d); if t > 0 and t < longe and (o + d * t).distance_to(c) < k[1]: longe = t; h.quem = z; h.parte = k[0]
+		# o corpo inteiro conta: antes a bala passava pelo vão entre o peito e a cabeça
+		if h.quem != z:
+			var esq: Transform3D = z.g.esq.global_transform
+			var quadril: Vector3 = esq * z.g.esq.get_bone_global_pose(Gente.PELVE).origin
+			var alto: Vector3 = esq * z.g.esq.get_bone_global_pose(Gente.CABECA) * Vector3(0, .10, 0)
+			var perto := Geometry3D.get_closest_points_between_segments(o, o + d * longe, quadril + Vector3.DOWN * .25, alto)
+			var t := (perto[0] - o).dot(d)
+			if t > 0 and t < longe and perto[0].distance_to(perto[1]) < .34:
+				longe = t; h.quem = z; h.parte = Gente.CABECA if perto[1].distance_to(alto) < .14 else Gente.PEITO
 	h.alvo3 = o + d * longe
+	# Mira assistida: apontou na direção do morto, o tiro desce (ou sobe) até o corpo, mesmo curvado.
+	var chao := Vector2(d.x, d.z)
+	if h.quem == null and chao.length() > .5:
+		var menor := longe + .4
+		for z in zumbis:
+			if z.vida <= 0: continue
+			var rel: Vector2 = z.p - Vector2(h.p.x, h.p.y)
+			var t := rel.dot(chao.normalized()); var lado := absf(rel.cross(chao.normalized()))
+			var y := o.y + d.y * t / chao.length()
+			if t <= 0 or t >= menor or lado > .42 or y < .2 or y > 2.1: continue
+			var peito: Vector3 = z.g.esq.global_transform * z.g.esq.get_bone_global_pose(Gente.PEITO).origin
+			if livre(o, peito): menor = t; h.quem = z; h.parte = Gente.PEITO; h.alvo3 = peito
 	# A boca da arma também precisa de uma linha livre até o impacto.
 	if h.mirar and h.sobe>.8:
 		var boca := homem.boca()
@@ -417,6 +438,9 @@ func mirado() -> void:
 				h.alvo3=hit
 				h.quem=null
 
+func livre(a: Vector3, b: Vector3) -> bool:                    # nada sólido entre os dois pontos
+	return not caixas.any(func(c): return c.intersects_segment(a, b) != null)
+
 func troca_mira() -> void:
 	if h.morto > 0: return
 	h.mirar = not h.mirar
@@ -424,6 +448,11 @@ func troca_mira() -> void:
 	if h.mirar:
 		quadro.azimute=h.giro
 		quadro.inclinacao=0.0
+		# a mira puxa para o morto mais próximo que está à frente
+		var perto := 12.0
+		for z in zumbis:
+			var ate: Vector2 = z.p - h.p
+			if z.vida > 0 and ate.length() < perto and absf(angle_difference(h.giro, atan2(ate.x, ate.y))) < .9 and livre(Vector3(h.p.x, 1.42 + Casa.altura(h.p), h.p.y), Vector3(z.p.x, 1.1 + Casa.altura(z.p), z.p.y)): perto = ate.length(); quadro.azimute = atan2(ate.x, ate.y)
 		mirado()
 ## Tudo que faz o golpe pesar: o tempo prende um instante, a câmera sacode, o aparelho vibra.
 func impacto(para: float, sacode: float, vibra := 0) -> void:
@@ -440,7 +469,10 @@ func atira() -> void:
 	if not h.mirar or h.morto > 0 or h.rec > 0 or h.espera > 0 or h.soco > 0: return
 	if h.sobe < .85 or quadro.preparo<.96 or absf(angle_difference(h.giro,quadro.azimute))>.17: h.pede = true; return
 	h.pede = false
-	if h.tiros <= 0: toca("seco"); recarrega(); return
+	if h.tiros <= 0:
+		toca("seco")
+		if h.reserva <= 0: laco.avisa("Sem munição")
+		recarrega(); return
 	h.tiros -= 1; h.espera = .24; h.coice = 1.0; h.fuma = .7; brilho = .05; giro_fogo = randf() * TAU; rastro = .035; claro = 1.0; toca("tiro", 4); mirado(); fim_tiro=h.alvo3; quadro.disparo(); impacto(0, .10, 32)
 	var b := homem.boca(); var d: Vector3 = (h.alvo3 - b).normalized(); var lado := d.cross(Vector3.UP).normalized(); homem.tiro(); homem.vazia = h.tiros <= 0;  h.empurra -= Vector2(d.x, d.z) * .35
 	fagulha(b - d * .14 + Vector3(0, .03, 0), lado * randf_range(1.0, 1.7) + Vector3(0, randf_range(1.0, 1.6), 0) - d * .4, 1.6, .011, Color("d3a85a"), 1)
@@ -603,7 +635,6 @@ func _physics_process(dt: float) -> void:
 	F.position = Vector3(h.p.x, Casa.altura(h.p), h.p.y); F.rotation.y = h.giro; h.sombra.position = Vector3(h.p.x, Casa.altura(h.p) + .014, h.p.y); F.mat.set_shader_parameter("apaga", .25 if h.dor > .75 else 0.0)
 	fazenda_vive(dt)
 	for z in zumbis.duplicate(): zumbi(z, dt)
-	if comecou and h.morto <= 0 and not (h.p.x >= 18.0 and h.p.y > -23.0): onda -= dt; if onda < 0 and zumbis.filter(func(z): return z.vida > 0 and z.p.distance_to(h.p) < 18.0).size() < 4: onda = 6.0; var onde := pontos_de_onda().filter(func(p): return p.distance_to(h.p) > 5); if not onde.is_empty(): nasce(onde.pick_random())
 	for k in range(gotas.size() - 1, -1, -1): var g: Array = gotas[k]; g[1].y -= 9.8 * dt; g[0] += g[1] * dt; g[2] -= dt; var piso := Casa.altura(Vector2(g[0].x, g[0].z)) + .02; if g[0].y < piso: g[0].y = piso; g[1] = Vector3.ZERO
 	gotas = gotas.filter(func(g): return g[2] > 0)
 	for g in fagulhas:
