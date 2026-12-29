@@ -363,7 +363,7 @@ func atira() -> void:
 	for k in 4: fagulha(b + d * .06 * k, d * (1.1 - k * .2) + Vector3(0, .25 + .1 * k, 0), randf_range(.14, .32), .012 + .006 * k, Color("b9beb4") if k % 2 else Color("98a19a"))
 	if h.quem:
 		reacao_tiro(h.quem,h.parte)
-		fere(h.quem, h.quem.vida if h.parte == Gente.CABECA else 2.0 if h.parte == Gente.PEITO or h.parte == Gente.PELVE else .7, h.alvo3, 1.3, h.parte); toca("cabeca" if h.parte == Gente.CABECA else "acerta", 0,h.alvo3)
+		fere(h.quem, h.quem.vida if h.parte == Gente.CABECA else 2.0 if h.parte == Gente.PEITO or h.parte == Gente.PELVE else .7, h.alvo3, 1.8, h.parte); toca("cabeca" if h.parte == Gente.CABECA else "acerta", 0,h.alvo3)
 	else:                                                        # bala na madeira, na lata ou na terra levanta lasca
 		for k in 6: fagulha(h.alvo3 - d * .04, -d * randf_range(.4, 1.6) + Vector3(randf_range(-.8, .8), randf_range(.3, 1.6), randf_range(-.8, .8)), randf_range(.2, .45), randf_range(.018, .04), [Color("a98a66"), Color("6e5236"), Color("c4a57c")][k % 3])
 	if h.tiros <= 0: recarrega()
@@ -386,31 +386,35 @@ func chuta() -> void:
 	h.v=Vector2.ZERO; h.mirar=false; toca("golpe",0); vira_para_ameaca(1.55)
 func reacao_tiro(z: Dictionary,osso: int) -> void:
 	z.membro=osso
-	z.reacao=.42
+	z.reacao=.58
 	z.v=Vector2.ZERO
+	z.dor=maxf(z.dor,.68)
 	if osso>=Gente.COXA_D:
-		z.manca=3.2
+		z.manca=maxf(z.manca,3.2)
 	elif osso in [Gente.BRACO_D,Gente.BRACO_E,Gente.ANTE_D,Gente.ANTE_E]:
-		z.braco_ferido=2.5
+		z.braco_ferido=maxf(z.braco_ferido,2.5)
 
 func pose_ferido(z: Dictionary,g: Gente,dt: float) -> void:
 	z.braco_ferido=maxf(0,z.get("braco_ferido",0.0)-dt)
 	z.reacao=maxf(0,z.get("reacao",0.0)-dt)
 	var osso: int=z.get("membro",Gente.PEITO)
 	var lado := -1.0 if osso in [Gente.BRACO_D,Gente.ANTE_D,Gente.COXA_D,Gente.CANELA_D] else 1.0
-	var peso := sin(PI*pow(1.0-z.reacao/.42,.55))
+	var progresso := clampf(1.0-z.reacao/.58,0.0,1.0)
+	var peso := sin(PI*pow(progresso,.72))
 	if osso>=Gente.COXA_D:
 		var queda := peso+.28*smoothstep(0,.4,z.manca)*maxf(0,sin(z.fase*TAU)*lado)
-		g.alto-=.07*queda
-		g.soma(Gente.COXA_D if lado<0 else Gente.COXA_E,-18*queda)
-		g.soma(Gente.CANELA_D if lado<0 else Gente.CANELA_E,31*queda)
-		g.soma(Gente.PEITO,10*queda,0,7*lado*queda)
-	elif osso in [Gente.BRACO_D,Gente.ANTE_D,Gente.BRACO_E,Gente.ANTE_E]:
-		g.soma(Gente.BRACO_D if lado<0 else Gente.BRACO_E,25*smoothstep(0,.45,z.braco_ferido),0,10*lado*peso)
-		g.soma(Gente.PEITO,0,14*lado*peso)
+		g.alto-=.11*queda
+		g.soma(Gente.COXA_D if lado<0 else Gente.COXA_E,-27*queda)
+		g.soma(Gente.CANELA_D if lado<0 else Gente.CANELA_E,42*queda)
+		g.soma(Gente.PEITO,17*queda,0,10*lado*queda)
+	elif osso in [Gente.BRACO_D,Gente.BRACO_E,Gente.ANTE_D,Gente.ANTE_E]:
+		g.soma(Gente.BRACO_D if lado<0 else Gente.BRACO_E,38*smoothstep(0,.45,z.braco_ferido),0,16*lado*peso)
+		g.soma(Gente.ANTE_D if lado<0 else Gente.ANTE_E,-22*smoothstep(0,.45,z.braco_ferido))
+		g.soma(Gente.PEITO,-5*peso,18*lado*peso)
 	else:
-		g.soma(Gente.PEITO,-12*peso)
-		g.soma(Gente.CABECA,8*peso)
+		g.soma(Gente.PEITO,-22*peso,0,8*lado*peso)
+		g.soma(Gente.BARRIGA,-9*peso,0,4*lado*peso)
+		g.soma(Gente.CABECA,15*peso,0,-5*lado*peso)
 
 func fere(z: Dictionary, quanto: float, onde: Vector3, forca: float, parte := Gente.PEITO) -> void:
 	var d: Vector2 = (z.p - h.p).normalized(); var d3 := Vector3(d.x, .12, d.y); var testa := parte == Gente.CABECA; z.vida -= quanto; z.dor = .55; z.bote = 0; z.empurra = d * minf(forca,6.8) * 1.7
