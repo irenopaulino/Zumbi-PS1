@@ -11,6 +11,12 @@ func teste():
 	for tamanho in [Vector2(320,568),Vector2(390,844),Vector2(844,390),Vector2(800,600),Vector2(2340,1080),Vector2(720,720)]:
 		c.size=tamanho
 		c.tamanho()
+		var tiro:Rect2=c.area("atira")
+		var mira:Rect2=c.area("mirar")
+		var acao:Rect2=c.area("acao")
+		assert(tiro.size.x>acao.size.x and acao.size.x>mira.size.x)
+		assert(is_equal_approx(mira.get_center().x,tiro.get_center().x) and mira.end.y<tiro.position.y)
+		assert(acao.end.x<tiro.position.x and is_equal_approx(acao.get_center().y,tiro.get_center().y))
 		var anteriores=[]
 		for nome in ["alavanca","som","cheia","atira","mirar","acao","recarrega"]:
 			var r:Rect2=c.area(nome)

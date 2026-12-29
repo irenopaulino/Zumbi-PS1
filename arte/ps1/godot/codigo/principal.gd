@@ -17,14 +17,14 @@ func area(n: String) -> Rect2:
 	var base := size-Vector2(m,m)
 	var mapa := {
 		"alavanca":Vector3(.19,.19,.38),
-		"mirar":Vector3(.19,.515,.21),
-		"acao":Vector3(.13,.15,.25),
-		"atira":Vector3(.40,.15,.22),
-		"recarrega":Vector3(.13,.395,.16)}
+		"mirar":Vector3(.16,.435,.17),
+		"acao":Vector3(.445,.16,.20),
+		"atira":Vector3(.16,.16,.30),
+		"recarrega":Vector3(.415,.395,.16)}
 	if mapa.has(n):
 		var f: Vector3 = mapa[n]
 		var centro := base-Vector2(f.x,f.y)*u
-		if n in ["alavanca","mirar"]: centro.x=m+f.x*u
+		if n == "alavanca": centro.x=m+f.x*u
 		var d := Vector2.ONE*u*f.z
 		return Rect2(centro-d/2,d)
 	match n:
@@ -189,8 +189,7 @@ func clique(p: Vector2, i: int) -> void:
 # Aceita o toque um pouco além do círculo. Nas bordas compartilhadas
 # vence o botão mais próximo, sem prioridade pela ordem dos comandos.
 func comandos() -> Array:
-	var lista := ["acao","mirar"]
-	if mundo.h.mirar: lista.append("atira")
+	var lista := ["acao","mirar","atira"]
 	if mundo.h.tiros<Mundo.PENTE or mundo.h.rec>0: lista.append("recarrega")
 	return lista
 func acao_em(p: Vector2) -> String:
