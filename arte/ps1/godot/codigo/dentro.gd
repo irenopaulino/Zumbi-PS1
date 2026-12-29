@@ -117,7 +117,7 @@ func muda(para: int, chega := Vector2.ZERO, giro := 0.0) -> void:
 	mudou.emit(); m.camera(0.0); veste(m.homem); for z in m.zumbis: veste(z.g)
 	luz_na_gente()
 func paredes(i: int) -> Array:                                    # as quatro paredes seguram bala
-	var t: Vector3 = SALAS[i].t; var x := origem(i).x; return [AABB(Vector3(x - 1, 0, -1.02), Vector3(t.x + 2, t.y, 1)), AABB(Vector3(x - 1.02, 0, -1), Vector3(1, t.y, t.z + 2)), AABB(Vector3(x + t.x + .02, 0, -1), Vector3(1, t.y, t.z + 2)), AABB(Vector3(x - 1, 0, t.z + .02), Vector3(t.x + 2, t.y, 1))]
+	var t: Vector3 = SALAS[i].t; var x := origem(i).x; const F := 4.0; return [AABB(Vector3(x - F, 0, -F - .02), Vector3(t.x + F * 2, t.y, F)), AABB(Vector3(x - F - .02, 0, -F), Vector3(F, t.y, t.z + F * 2)), AABB(Vector3(x + t.x + .02, 0, -F), Vector3(F, t.y, t.z + F * 2)), AABB(Vector3(x - F, 0, t.z + .02), Vector3(t.x + F * 2, t.y, F))]   # grossas: a câmera fica dentro delas, e a mira sai limpa
 func recolhe_mortos() -> void:
 	for z in m.zumbis: z.g.visible = false; z.sombra.visible = false
 	guardados[sala] = m.zumbis; m.zumbis = []

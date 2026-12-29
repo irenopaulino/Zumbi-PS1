@@ -104,9 +104,11 @@ func janela(l: String, u: float, y: float, w: float, h: float, tabuas := 3, forc
 	quad("luzchao", [e, c2, b, a], UM, .60 * forca, Vector3.UP, 9.0)
 	for k in 3: var v := u - w * .3 + k * w * .3; quad("facho", [P(l, v, y + h * .4, .08), P(l, v, .02, comp), P(l, v, .02, comp * .45), P(l, v, y - h * .4, .08)], UM, .30 * forca, Vector3.UP, 9.0)
 	for yy in [-.3, .0, .3]: for q in [-.28, .28]: luzes.append([P(l, u + q * w, y + yy * h, .10), Vector3(.66, .84, .74) * .86 * forca * h / 1.2, .16, (n * .85 + Vector3(0, -.48, 0)).normalized()])
+var furo := Vector2.ZERO
 func comodo(papel: String, piso: String, vaos: Dictionary, vigas := true) -> void:
 	G = "base"; id = "casco"; var ex := T.x + LX; var ez := T.z + LX; var u := 1.7
-	quad(piso, [Vector3(0,0,0), Vector3(ex,0,0), Vector3(ex,0,ez), Vector3(0,0,ez)], [Vector2(0,0), Vector2(0,ex/u), Vector2(ez/u,ex/u), Vector2(ez/u,0)], 1.0, Vector3.UP, .34)
+	for q: Rect2 in ([Rect2(0, 0, ex, ez)] if furo == Vector2.ZERO else [Rect2(furo.x, 0, ex - furo.x, furo.y), Rect2(0, furo.y, ex, ez - furo.y)]):   # o vao da escada que desce fica sem piso
+		var a := q.position; var b := q.end; quad(piso, [Vector3(a.x,0,a.y), Vector3(b.x,0,a.y), Vector3(b.x,0,b.y), Vector3(a.x,0,b.y)], [Vector2(a.y,a.x)/u, Vector2(a.y,b.x)/u, Vector2(b.y,b.x)/u, Vector2(b.y,a.x)/u], 1.0, Vector3.UP, .34)
 	quad("teto", [Vector3(0,T.y,0), Vector3(ex,T.y,0), Vector3(ex,T.y,ez), Vector3(0,T.y,ez)], [Vector2(0,0), Vector2(ex/2,0), Vector2(ex/2,ez/2), Vector2(0,ez/2)], .95, Vector3.DOWN)
 	if vigas:
 		var z := .75
@@ -249,18 +251,27 @@ func boneca() -> void:                             # a boneca dela, sentada de f
 func escada(sobe: bool) -> void:                   # no lado esquerdo: 1,3 m de vao; sobe para o fundo escuro ou desce para o escuro
 	G = "base"; id = "escada"; var l := 1.02
 	if sobe:
-		for k in 9: caixa("tabua", Vector3(1.22 - k * .24, (k + 1) * .095, l / 2 + .06), Vector3(.27, (k + 1) * .19, l), 1.0 - k * .07); caixa("tabua", Vector3(1.235 - k * .24, (k + 1) * .19 + .012, l / 2 + .06), Vector3(.30, .025, l + .03), 1.2 - k * .09)
+		for k in 15: caixa("tabua", Vector3(1.22 - k * .24, (k + 1) * .095, l / 2 + .06), Vector3(.27, (k + 1) * .19, l), 1.0 - k * .03); caixa("tabua", Vector3(1.235 - k * .24, (k + 1) * .19 + .012, l / 2 + .06), Vector3(.30, .025, l + .03), 1.25 - k * .035)
+		# a escada passa pela parede e segue para o andar de cima
+		quad("papel", [Vector3(-2.7, 5.4, .02), Vector3(.02, 5.4, .02), Vector3(.02, 0, .02), Vector3(-2.7, 0, .02)], [Vector2(-1,-1), Vector2(0,-1), Vector2(0,1), Vector2(-1,1)], .9, Vector3.BACK, .32)
+		quad("papel", [Vector3(.02, 5.4, 1.12), Vector3(-2.7, 5.4, 1.12), Vector3(-2.7, 0, 1.12), Vector3(.02, 0, 1.12)], [Vector2(0,-1), Vector2(-1,-1), Vector2(-1,1), Vector2(0,1)], .9, Vector3.FORWARD, .32)
+		quad("papel", [Vector3(-2.6, 5.4, 1.12), Vector3(-2.6, 5.4, .02), Vector3(-2.6, 2.7, .02), Vector3(-2.6, 2.7, 1.12)], [Vector2(0,0), Vector2(.4,0), Vector2(.4,1), Vector2(0,1)], .8, Vector3.RIGHT, .32)
+		for z in [.03, 1.13]: caixa("tabua", Vector3(.03, 1.37, z), Vector3(.12, 2.74, .10), 1.1)
+		caixa("tabua", Vector3(.03, 2.70, .58), Vector3(.12, .12, 1.2), 1.1)
+		tubo("tabua", Vector3(-.06, 1.86, .10), Vector3(-2.3, 3.62, .10), .025, .025, 6, 1.1); luzinha(Vector3(-1.5, 4.3, .55), Vector3(.42, .54, .47) * 1.1, .5)
 		tubo("tabua", Vector3(1.25, 0, l + .12), Vector3(1.25, 1.08, l + .12), .045, .045, 6, 1.1); bolha("tabua", Vector3(1.25, 1.13, l + .12), Vector3(.06, .06, .06), .0, 1.2)
-		for k in 6: tubo("tabua", Vector3(1.10 - k * .24, .19 + k * .19, l + .12), Vector3(1.10 - k * .24, 1.05 + k * .19, l + .12), .016, .016, 5, 1.0)
-		caixa("tabua", Vector3(.45, 1.72, l + .12), Vector3(2.05, .05, .07), 1.15, Basis(Vector3(0,0,1), -.67))
+		for k in 5: tubo("tabua", Vector3(1.10 - k * .24, .19 + k * .19, l + .12), Vector3(1.10 - k * .24, 1.05 + k * .19, l + .12), .016, .016, 5, 1.0)
+		caixa("tabua", Vector3(.64, 1.56, l + .12), Vector3(1.55, .05, .07), 1.15, Basis(Vector3(0,0,1), -.67))
 	else:
-		caixa("fuligem", Vector3(.45, .006, l / 2 + .06), Vector3(1.5, .012, l))
-		for k in 4: caixa("tabua", Vector3(1.10 - k * .24, .014 , l / 2 + .06), Vector3(.05, .012, l), .8 - k * .22)
+		for k in 9: caixa("tabua", Vector3(1.13 - k * .24, -(k + 1) * .19 - .0125, l / 2 + .06), Vector3(.29, .025, l), 1.15 - k * .11); caixa("tabua", Vector3(1.255 - k * .24, -(k + .5) * .19, l / 2 + .06), Vector3(.02, .19, l), .9 - k * .1)
+		quad("papelr", [Vector3(-1.4, .02, .01), Vector3(1.26, .02, .01), Vector3(1.26, -1.9, .01), Vector3(-1.4, -1.9, .01)], [Vector2(0,0), Vector2(1,0), Vector2(1,.7), Vector2(0,.7)], .7, Vector3.BACK)
+		quad("papelr", [Vector3(1.26, .0, 1.11), Vector3(-1.4, .0, 1.11), Vector3(-1.4, -1.9, 1.11), Vector3(1.26, -1.9, 1.11)], [Vector2(0,0), Vector2(1,0), Vector2(1,.7), Vector2(0,.7)], .7, Vector3.FORWARD)
+		caixa("fuligem", Vector3(-1.4, -1, .56), Vector3(.02, 2.2, 1.2)); caixa("tabua", Vector3(.63, -.04, 1.13), Vector3(1.28, .12, .05), 1.1); caixa("tabua", Vector3(1.28, -.0, .56), Vector3(.07, .03, 1.1), 1.2); luzinha(Vector3(.4, -.9, .55), Vector3(.34, .27, .18) * .5, .9)
 		for q in [Vector3(1.25, 0, l + .14), Vector3(.05, 0, l + .14)]: tubo("tabua", q, q + Vector3(0, 1.0, 0), .042, .042, 6, 1.1)
 		caixa("tabua", Vector3(.65, .95, l + .14), Vector3(1.3, .05, .07), 1.15); for k in 6: tubo("tabua", Vector3(.2 + k * .17, 0, l + .14), Vector3(.2 + k * .17, .93, l + .14), .016, .016, 5, 1.0)
 	bloco("escada", Vector3(0, 0, 0), Vector3(.9, 1.2, l + .2))
 func corredor() -> void:
-	comodo("papel", "piso", {"S": [vao(4.6)], "E": [vao(.95)], "N": [vao(2.9)]}, false); porta("S", 4.6, true); porta("E", .95); porta("N", 2.9); escada(true)
+	comodo("papel", "piso", {"S": [vao(4.6)], "E": [vao(.95)], "N": [vao(2.9)], "W": [[.03, 1.13, 0.0, T.y - .04]]}, false); porta("S", 4.6, true); porta("E", .95); porta("N", 2.9); escada(true)
 	id = "sangue"; quad("arrasto", [Vector3(4.2,.014,1.9), Vector3(6.4,.014,.75), Vector3(6.5,.014,1.2), Vector3(4.6,.014,2.0)], UM, 1.0, Vector3.UP, .5); chao("poca", 5.9, .95, .9, .7, 40); pegadas(Vector2(4.4, 1.6), Vector2(1.55, .75)); G = "S"; quad("maos", [Vector3(3.75,1.25,1.888), Vector3(3.55,1.25,1.888), Vector3(3.55,.80,1.888), Vector3(3.75,.80,1.888)], UM, 1.0, Vector3(0,0,-1)); G = "E"; quad("maos", [Vector3(6.555,1.45,.80), Vector3(6.555,1.45,1.05), Vector3(6.555,.95,1.05), Vector3(6.555,.95,.80)], UM, 1.0, Vector3(-1,0,0)); G = "base"
 	comoda("N", 4.75, .8, .78, .30, 2); vela(Vector3(4.55, .81, .15), .14, 1.1); quadro("retrato", "N", 4.95, 1.62, .34, .44, .12, 1.0); quadro("retrato", "S", 2.6, 1.6, .30, .40, -.2, .9)
 	id = "lixo"; caixa("vestido", Vector3(3.4, .006, .95), Vector3(3.2, .012, .80), .55); luzinha(Vector3(1.9, 2.4, .9), Vector3(.40, .50, .44) * 1.1, .5); luzinha(Vector3(5.9, 2.2, .9), Vector3(.45, .30, .18) * .8, .7); lixo(14); sombra(4.75, .2, .1, .1)
@@ -302,7 +313,7 @@ func banheiro() -> void:
 	id = "vaso"; bloco("vaso", Vector3(.12, 0, .12), Vector3(.62, .75, .42)); var v := Vector3(.52, 0, .34); torno("esmalte", v, Basis.IDENTITY, [[.13, 0], [.10, .12], [.18, .36], [.20, .40], [.15, .41]], 9, 1.0); chao("fuligem", v.x, v.z, .24, .24, 0, .412); caixa("esmalte", Vector3(.18, .60, .34), Vector3(.18, .38, .42), 1.0); caixa("esmalte", Vector3(.18, .80, .34), Vector3(.21, .03, .45), 1.1)
 	vela(Vector3(2.6, .61, .40), .10, 1.0); lixo(6); sombra(.5, 1.4, .8, .5, Vector2(2.4, -.4)); luzinha(Vector3(1.9, 2.3, 2.4), Vector3(.36, .42, .38) * .8, .5)
 func patamar() -> void:
-	comodo("papelr", "piso", {"N": [vao(2.7), vao(4.6)], "E": [[.50, 1.40, .95, 2.05]]}, false); porta("N", 2.7); porta("N", 4.6, false, 1.35); janela("E", .95, 1.50, .9, 1.1, 2, 1.0, 2.6); escada(false)
+	furo = Vector2(1.26, 1.12); comodo("papelr", "piso", {"N": [vao(2.7), vao(4.6)], "E": [[.50, 1.40, .95, 2.05]]}, false); furo = Vector2.ZERO; porta("N", 2.7); porta("N", 4.6, false, 1.35); janela("E", .95, 1.50, .9, 1.1, 2, 1.0, 2.6); escada(false)
 	pegadas(Vector2(1.5, .8), Vector2(4.5, .45)); id = "sangue"; G = "N"; quad("maos", [Vector3(3.20,1.25,.012), Vector3(3.40,1.25,.012), Vector3(3.40,.80,.012), Vector3(3.20,.80,.012)], UM, 1.0, Vector3(0,0,1)); quad("jorro", [Vector3(3.3,2.0,.012), Vector3(4.05,2.0,.012), Vector3(4.05,1.0,.012), Vector3(3.3,1.0,.012)], UM, 1.0, Vector3(0,0,1)); G = "base"
 	# alguem que nao chegou na escada
 	id = "corpo"; bloco("corpo", Vector3(1.6, 0, 1.42), Vector3(1.6, .25, .4)); var o := cadaver("homem", {2: Vector3(0, 20, 0), 4: Vector3(10, 40, 0), 5: Vector3(0, 0, -60), 6: Vector3(-30, 0, 0), 8: Vector3(0, 0, -20), 11: Vector3(0, 0, -6), 12: Vector3(20, 0, 0), 14: Vector3(0, 0, 10)}, T3(Vector3(2.5, .13, 1.62), Vector3(90, -90, 0)), [15, 16]); toco(o[15], o[15] - o[14], .055); chao("poca", 2.6, 1.40, 1.3, .8, 5); chao("poca", 3.2, 1.35, .5, .4, 5, .013)

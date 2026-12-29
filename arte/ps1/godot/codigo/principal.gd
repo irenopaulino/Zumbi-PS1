@@ -381,7 +381,7 @@ func desenha() -> void:
 		var p: Vector2 = (mundo.alvo * float(fator)).round(); var a := (2 if h.quem else 4) + roundi(h.coice*4.0)
 		var cor := Color("ff5a4c") if h.quem else Color("8b8f8a") if h.barrado else Color("fcccc5")      # vermelha: vai acertar. cinza: tem parede no meio
 		for g in [[Color("17141f"), 1], [cor, 0]]: for q in [-a - 4, a + 1]: P.draw_rect(Rect2(p + Vector2(q - g[1], -g[1]) * k, Vector2(4 + 2 * g[1], 1 + 2 * g[1]) * k), g[0]); P.draw_rect(Rect2(p + Vector2(-g[1], q - g[1]) * k, Vector2(1 + 2 * g[1], 4 + 2 * g[1]) * k), g[0])
-		P.draw_rect(Rect2(p, Vector2(k, k)), cor)
+		var meio := p + Vector2(k, k) * .5; P.draw_circle(meio, k * 2.0, Color(1, .10, .06, .30), true, -1, true); P.draw_circle(meio, k * 1.0, Color("ff2a1c") if not h.barrado else cor, true, -1, true)      # o ponto do laser, no meio da cruz: a bala pega aqui
 	if h.get("acertou", 0.0) > 0 and h.mirar:                    # marca de acerto em volta da mira
 		var p: Vector2 = (mundo.alvo * float(fator)).round()
 		for a in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:
