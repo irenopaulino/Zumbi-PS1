@@ -24,12 +24,6 @@ void vertex() {
 void fragment() {
 	vec4 c = texture(tex, v_uv.xy / v_uv.z);
 	if (c.a < .5) discard;
-	// Recorte de primeiro plano apenas entre a lente e o protagonista.
-	vec3 corpo = vec3(guia.x, .94, guia.y);
-	vec3 eixo = normalize(CAMERA_POSITION_WORLD - corpo);
-	vec3 rel = mundo - corpo;
-	float t = dot(rel, eixo);
-	if (mundo.y > .025 && t > .25 && length(rel - eixo*t) < 1.14) discard;
 	ALBEDO = mix(c.rgb * v_luz, neblina, v_nev) + vec3(apaga, 0., 0.);
 
 	// Lanterna no piso acompanha a orientação real, inclusive no recuo.

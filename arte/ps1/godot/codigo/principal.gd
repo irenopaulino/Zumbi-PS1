@@ -8,6 +8,8 @@ func _ready() -> void:
 func tamanho() -> void: ponto = maxi(1, roundi(minf(size.y, size.x * .75) / 240)); $Tela.stretch_shrink = ponto; ui = maxf(1, minf(size.x, size.y) / 400.0 if mundo.toque else size.y / 720.0); mundo.tamanho((size / ponto).ceil()); sincroniza_tela_web()
 func gi() -> float: return maxf(.8, minf(size.x / 440, size.y / 330))
 var botoes_pressionados := {}
+var toque_mira := Vector2.ZERO
+var baixar := false
 func area(n: String) -> Rect2:
 	var m := 14 * ui
 	var u := minf(clampf(minf(size.x,size.y)/5.9,44.0,100.0), (size.x-2*m)/5.75) if mundo.toque else 54*ui
@@ -103,7 +105,7 @@ func _input(e: InputEvent) -> void:
 	elif e is InputEventMouseMotion:
 		if not mundo.toque:
 			if mundo.h.mirar:
-				mundo.alvo = (mundo.alvo + e.relative / ponto).clamp(Vector2.ONE*3,size/ponto-Vector2.ONE*3)
+				mundo.quadro.arrastar(e.relative / size.y)
 			else: mundo.alvo = e.position / ponto
 	elif e is InputEventMouseButton and e.pressed and not (mundo.toque and e.device == -1):
 		if e.button_index == MOUSE_BUTTON_RIGHT and mundo.comecou and fim < 0: mundo.troca_mira()
@@ -114,11 +116,17 @@ func _input(e: InputEvent) -> void:
 			clique(e.position, e.index)
 		else:
 			if e.index == alav: alav = -1; alav_v = Vector2.ZERO; fundo_alav = false
-			if e.index == dedo: dedo = -1
+			if e.index == dedo:
+				if baixar and not e.canceled and mundo.h.mirar: mundo.troca_mira()
+				baixar = false
+				dedo = -1
 			botoes_pressionados.erase(e.index)
 	elif e is InputEventScreenDrag:
 		if e.index == alav: puxa(e.position)
-		elif e.index == dedo: mundo.alvo = (mundo.alvo + e.relative / ponto * 1.25).clamp(Vector2.ONE * 3, size / ponto - Vector2.ONE * 3)
+		elif e.index == dedo and mundo.h.mirar:
+			if baixar and e.position.distance_to(toque_mira)<area("mirar").size.x*.10: return
+			baixar=false
+			mundo.quadro.arrastar(e.relative / minf(size.x,size.y))
 func clique(p: Vector2, i: int) -> void:
 	if area("cheia").has_point(p): tela_cheia(); return
 	if area("som").has_point(p): mundo.mudo = not mundo.mudo; return
@@ -139,11 +147,17 @@ func clique(p: Vector2, i: int) -> void:
 		match n:
 			"soca": mundo.soca()
 			"chuta": mundo.chuta()
-			"mirar": mundo.troca_mira()
-			"atira": mundo.atira()
+			"mirar":
+				dedo=i
+				toque_mira=p
+				baixar=mundo.h.mirar
+				if not baixar: mundo.troca_mira()
+			"atira":
+				mundo.atira()
+				if dedo<0: dedo=i; baixar=false
 			"recarrega": mundo.recarrega()
 		return
-	if mundo.h.mirar: dedo = i
+	if mundo.h.mirar and dedo<0: dedo = i; baixar=false
 func dentro_botao(n:String,p:Vector2)->bool:
 	var r := area(n)
 	return p.distance_to(r.get_center()) <= r.size.x*.5
@@ -198,7 +212,7 @@ func desenha() -> void:
 	c = area("cheia").get_center(); for a in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]: var o: Vector2 = c + a * 4.5 * z; P.draw_rect(Rect2(o - Vector2(.5 + maxf(0, a.x) * 2, .5) * z, Vector2(3, 1) * z), Color("f3ecd9",.83)); P.draw_rect(Rect2(o - Vector2(.5, .5 + maxf(0, a.y) * 2) * z, Vector2(1, 3) * z), Color("f3ecd9",.83))
 	if not mundo.comecou:
 		P.draw_rect(Rect2(Vector2.ZERO, size), Color("17141f", .72)); escreve("A Cabana na Mata", -118, 32, "d3dcc0"); escreve("Teste em PS1", -84, 16, "d3b48a")
-		var L := ["Alavanca: andar    Até o fim: correr", "Mirar: anda devagar    Soltar: corre"] if mundo.toque else ["WASD: andar    Shift: correr    E: socar    C: chutar", "Botão direito: mirar e soltar    Clique: atirar"]
+		var L := ["Alavanca: andar    Até o fim: correr", "Toque para mirar, arraste para ajustar"] if mundo.toque else ["WASD: andar    Shift: correr    E: socar    C: chutar", "Botão direito: mirar e soltar    Clique: atirar"]
 		for i in L.size(): escreve(L[i], -52 + i * 26, 16, "d3dcc0")
 		for b in [["abre_cheia", "4a1a1c", "Jogar em tela cheia", 61], ["abre_assim", "333a3c", "Jogar sem tela cheia", 120]]: P.draw_rect(area(b[0]), Color("17141f")); P.draw_rect(area(b[0]).grow(-3 * gi()), Color(b[1])); escreve(b[2], b[3], 16, "d3dcc0")
 		return
@@ -222,7 +236,7 @@ func desenha() -> void:
 		var b := roundf((h.dor - .55) / .35 * 9) * k
 		for r in [Rect2(0, 0, size.x, b), Rect2(0, size.y - b, size.x, b), Rect2(0, 0, b, size.y), Rect2(size.x - b, 0, b, size.y)]: P.draw_rect(r, Color("6a1a1c", .85))
 	if fim < 0 and h.morto <= 0 and h.mirar:
-		var p: Vector2 = mundo.alvo.floor() * k; var a := 2 if h.quem else 4
+		var p: Vector2 = mundo.alvo.floor() * k; var a := (2 if h.quem else 4) + roundi(h.coice*4.0)
 		for g in [[Color("17141f"), 1], [Color("fcccc5"), 0]]: for q in [-a - 4, a + 1]: P.draw_rect(Rect2(p + Vector2(q - g[1], -g[1]) * k, Vector2(4 + 2 * g[1], 1 + 2 * g[1]) * k), g[0]); P.draw_rect(Rect2(p + Vector2(-g[1], q - g[1]) * k, Vector2(1 + 2 * g[1], 4 + 2 * g[1]) * k), g[0])
 	if h.get("acertou", 0.0) > 0 and h.mirar:                    # marca de acerto em volta da mira
 		var p: Vector2 = mundo.alvo.floor() * k
