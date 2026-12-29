@@ -1,7 +1,7 @@
 extends Control
 ## Tela, controles e painel da cena PS1.
 @onready var mundo: Mundo = $Tela/Janela/Mundo
-var ponto := 3; var fator := 3; var ui := 1.0; var alav := -1; var alav_v := Vector2.ZERO; var fundo_alav := false; var dedo := -1; var fim := -1; var recado := 0.0; var fonte: FontFile = load("res://arte/mortos.ttf")
+var ponto := 3; var fator := 3; var ui := 1.0; var alav := -1; var alav_v := Vector2.ZERO; var fundo_alav := false; var dedo := -1; var hora_dedo := 0; var fim := -1; var recado := 0.0; var fonte: FontFile = load("res://arte/mortos.ttf")
 func _ready() -> void:
 	fonte.antialiasing = TextServer.FONT_ANTIALIASING_NONE; fonte.hinting = TextServer.HINTING_NONE; fonte.subpixel_positioning = TextServer.SUBPIXEL_POSITIONING_DISABLED
 	mundo.toque = DisplayServer.is_touchscreen_available() and OS.has_feature("mobile") or OS.has_feature("web_android") or OS.has_feature("web_ios"); mundo.morreu.connect(func(n): fim = n); get_viewport().size_changed.connect(tamanho); mundo.dentro.mudou.connect(tamanho); tamanho(); prepara_tela_web(); $Painel.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR; $Painel.draw.connect(desenha)
@@ -213,7 +213,9 @@ func _input(e: InputEvent) -> void:
 			if baixar and e.position.distance_to(toque_mira)<area("mirar").size.x*.10: return
 			if firme and e.position.distance_to(toque_mira)<area("atira").size.x*.16: return
 			baixar=false; firme=false
-			mundo.arrasta_cruz(e.relative / fator)
+			# dedo devagar escolhe a parte do corpo; dedo rápido vira para o outro lado
+			var agora := Time.get_ticks_msec(); var passo := maxf(4, agora - hora_dedo); hora_dedo = agora; var pontos: float = e.relative.length() / (minf(size.x, size.y) / 390.0)
+			mundo.arrasta_cruz(e.relative / fator * (.75 + minf(1.35, pontos / passo * 1.5)))
 func clique(p: Vector2, i: int) -> void:
 	if area("cheia").has_point(p): tela_cheia(); return
 	if area("som").has_point(p): mundo.mudo = not mundo.mudo; return

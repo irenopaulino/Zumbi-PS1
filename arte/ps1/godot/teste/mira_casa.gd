@@ -26,11 +26,11 @@ func executa() -> void:
 					if ok: break
 			if not ok: continue
 			m.h.p = p; m.h.v = Vector2.ZERO; m.h.giro = R.randf() * TAU; m.h.vida = 4; m.h.dor = 0.0; m.h.tiros = 12; m.h.reserva = 24; m.h.rec = 0.0; m.h.mirar = false; m.h.empurra = Vector2.ZERO; m.atual = -1; m.nasce(q); var z: Dictionary = m.zumbis[-1]; for k in 12: await physics_frame
-			var ini: int = m.h.tiros; m.troca_mira(); lutas += 1; var parada := m.cruz; if absf(m.h.alvo3.y - 1.45) > 1.0 and Vector2(m.h.alvo3.x, m.h.alvo3.z).distance_to(m.h.p) < 2.0: torta += 1; print("  torta ", m.h.p - o, " giro ", snappedf(m.h.giro, .1), " alvo ", m.h.alvo3 - Vector3(o.x, 0, 0), " quem ", m.h.quem != null)
+			var ini: int = m.h.tiros; m.troca_mira(); lutas += 1; var parada := m.cruz; if absf(m.h.alvo3.y - 1.6) > 1.0 and Vector2(m.h.alvo3.x, m.h.alvo3.z).distance_to(m.h.p) < 2.0: torta += 1; print("  torta ", m.h.p - o, " giro ", snappedf(m.h.giro, .1), " alvo ", m.h.alvo3 - Vector3(o.x, 0, 0), " quem ", m.h.quem != null)
 			for k in 420:
 				if m.h.vida < 4: levou += 4 - int(m.h.vida); m.h.vida = 4
 				await physics_frame
-				if k < 18 or (n == 0 and k < 60): sozinha += int(m.cruz != parada); continue      # ainda não pôs o dedo: a cruz tem que ficar quieta
+				if k < 18 or (n == 0 and k < 60): sozinha += int(m.cruz.distance_to(parada) > 1.0 and m.h.v.length() < .05 and m.h.empurra.length() < .05); continue      # ainda não pôs o dedo: a cruz tem que ficar quieta
 				quadros += 1; if m.h.alvo3.y > 2.2: teto += 1
 				var alvo_: Vector2 = m.cam.unproject_position(m.osso(z, Gente.PEITO)); var falta: Vector2 = alvo_ - m.cruz
 				if falta.length() > m.tela.y * .012: m.arrasta_cruz((falta * .35).limit_length(m.tela.y * 1.1 / 60))      # dedo: no máximo uma altura de tela por segundo

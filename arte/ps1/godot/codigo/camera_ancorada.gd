@@ -32,7 +32,7 @@ func atualizar(h: Dictionary,dt: float) -> void:
 	var recuo: bool = h.dor>0 or h.empurra.length()>.4 or v.dot(Vector2(sin(h.giro),cos(h.giro)))<-.18
 	var dupla := is_instance_valid(escolta) and escolta.is_inside_tree()
 	# O tempo para firmar a arma permanece independente da lente.
-	preparo=move_toward(preparo,1.0 if h.mirar else 0.0,dt/.30)
+	preparo=move_toward(preparo,1.0 if h.mirar else 0.0,dt/.13)
 	estado=Estado.MIRA if h.mirar else Estado.EXPLORACAO
 	if recuo or dupla: estado=Estado.RECUO_ESCOLTA
 	if restante>0: estado=Estado.TRANSICAO
