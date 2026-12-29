@@ -75,6 +75,7 @@ func executa() -> void:
 	for o in m.zumbis: o.p = Vector2(-9, 6)
 	m.h.p = Laco.PORTA; m.h.vida = 1
 	verifica(m.pegar_item() and m.h.vida == 4 and not m.laco.salvo.is_empty(), "descansa na casa e salva")
+	verifica(m.dentro.vez.get("para", -9) == Dentro.SALA, "a porta da fazenda leva para dentro da casa"); m.dentro.vez = {}
 	m.h.p = Vector2(40.7, -20.6)
 	verifica(m.pegar_item() and m.laco.cortado, "o facão corta o mato")
 	m.nova()

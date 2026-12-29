@@ -13,6 +13,7 @@ const CASA := Vector2(X0 - 4.6, -25.0)                                          
 const PATIO := [Rect2(-5.2, -7.2, 13.6, 4.4), Rect2(5.0, -7.2, 3.8, 5.7)]       # nas medidas da casa
 const CLAREIRA := Rect2(X0 - 7.4, -13.0, 5.4, 3.7)
 const TRATOR := [[X0 - 4.2, -11.65, 1.12], [X0 - 5.3, -11.0, .8], [X0 - 6.5, -10.35, .75]]
+static var PORTA := para_mundo(Vector2(-1.6, -3.0))                            # em frente à varanda
 var fundos: Array = []; var tela: MeshInstance3D; static var relevo := {}
 
 static func no_pronto(p: Vector2) -> bool: return p.x > 150.0

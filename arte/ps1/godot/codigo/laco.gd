@@ -83,9 +83,8 @@ func usa() -> bool:
 				cortado = true; mostra(); m.toca("soco", 3); avisa("Caminho aberto")
 			else: avisa("Mato fechado. Falta algo para cortar")
 		"porta":
-			if m.zumbis.any(func(z): return z.vida > 0 and z.p.distance_to(m.h.p) < 10.0): avisa("Há mortos por perto")
-			else:
-				m.h.vida = 4; salva(); avisa("Descansou. Progresso salvo")
+			if not m.zumbis.any(func(z): return z.vida > 0 and z.p.distance_to(m.h.p) < 10.0): m.h.vida = 4; salva(); avisa("Descansou. Progresso salvo")
+			m.dentro.viaja(Dentro.SALA, Vector2(1.55, 4.9), PI)
 	return true
 func mostra() -> void:
 	for i in 3:
@@ -113,6 +112,7 @@ func nova() -> void:
 
 func objetivo() -> String:
 	var p: Vector2 = m.h.p
+	if m.dentro.ativo(): return m.dentro.objetivo()
 	if p.x > 80.0 or (p.x >= 18.0 and p.y < -23.0): return ""
 	if not m.h.get("chave", false): return "Ache a chave do portão na cabana"
 	if p.x < 18.0: return "Vá até a fazenda"

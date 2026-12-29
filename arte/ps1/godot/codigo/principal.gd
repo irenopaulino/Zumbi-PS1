@@ -4,8 +4,16 @@ extends Control
 var ponto := 3; var fator := 3; var ui := 1.0; var alav := -1; var alav_v := Vector2.ZERO; var fundo_alav := false; var dedo := -1; var fim := -1; var recado := 0.0; var fonte: FontFile = load("res://arte/mortos.ttf")
 func _ready() -> void:
 	fonte.antialiasing = TextServer.FONT_ANTIALIASING_NONE; fonte.hinting = TextServer.HINTING_NONE; fonte.subpixel_positioning = TextServer.SUBPIXEL_POSITIONING_DISABLED
-	mundo.toque = DisplayServer.is_touchscreen_available() and OS.has_feature("mobile") or OS.has_feature("web_android") or OS.has_feature("web_ios"); mundo.morreu.connect(func(n): fim = n); get_viewport().size_changed.connect(tamanho); tamanho(); prepara_tela_web(); $Painel.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR; $Painel.draw.connect(desenha)
-func tamanho() -> void: ponto = maxi(1, roundi(minf(size.y, size.x * .75) / 240)); fator = maxi(1, roundi(minf(size.y, size.x * .75)  / 240.0)) if mundo.no_pronto else ponto; $Tela.stretch_shrink = fator; ($Tela.material as ShaderMaterial).set_shader_parameter("forca", .45); ($Tela.material as ShaderMaterial).set_shader_parameter("tons", 31.0); ui = maxf(1, minf(size.x, size.y) / 400.0 if mundo.toque else size.y / 720.0); mundo.tamanho((size / fator).ceil()); sincroniza_tela_web()
+	mundo.toque = DisplayServer.is_touchscreen_available() and OS.has_feature("mobile") or OS.has_feature("web_android") or OS.has_feature("web_ios"); mundo.morreu.connect(func(n): fim = n); get_viewport().size_changed.connect(tamanho); mundo.dentro.mudou.connect(tamanho); tamanho(); prepara_tela_web(); $Painel.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR; $Painel.draw.connect(desenha)
+func tamanho() -> void: ponto = maxi(1, roundi(minf(size.y, size.x * .75) / 240)); fator = maxi(1, roundi(minf(size.y, size.x * .75)  / 240.0)) if mundo.no_pronto else ponto; dentro_da_casa(); $Tela.stretch_shrink = fator; ui = maxf(1, minf(size.x, size.y) / 400.0 if mundo.toque else size.y / 720.0); mundo.tamanho((size / fator).ceil()); sincroniza_tela_web()
+var la := false; var filtro_fora: Material; var filtro_dentro: ShaderMaterial
+func dentro_da_casa() -> void:                                   # la dentro: quadro mais fino e saida de video de console
+	la = mundo.dentro != null and mundo.dentro.ativo()
+	if filtro_fora == null: filtro_fora = $Tela.material
+	if la:
+		if filtro_dentro == null: filtro_dentro = ShaderMaterial.new(); filtro_dentro.shader = load("res://codigo/video.gdshader")
+		fator = maxi(1, roundi(minf(size.y, size.x * .75) / 430.0))
+	$Tela.material = filtro_dentro if la else filtro_fora; $Tela.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR if la else CanvasItem.TEXTURE_FILTER_PARENT_NODE
 func gi() -> float: return maxf(.8, minf(size.x / 440, size.y / 330))
 var botoes_pressionados := {}
 var toque_mira := Vector2.ZERO
@@ -23,7 +31,8 @@ func area(n: String) -> Rect2:
 		"mirar":Vector3(.24,.57,.19),
 		"acao":Vector3(.59,.18,.23),
 		"atira":Vector3(.18,.18,.34),
-		"recarrega":Vector3(.415,.395,.16)}
+		"recarrega":Vector3(.415,.395,.16),
+		"troca":Vector3(.43,.60,.15)}
 	if mapa.has(n):
 		var f: Vector3 = mapa[n]
 		var centro := base-Vector2(f.x,f.y)*u
@@ -88,6 +97,7 @@ func sincroniza_tela_web() -> void:
 		areas.append([r.position.x/size.x,r.position.y/size.y,r.size.x/size.x,r.size.y/size.y])
 	JavaScriptBridge.eval("window.layoutJogo("+JSON.stringify(areas)+")",true)
 func inicio(nova_fazenda := false) -> void:
+	mundo.dentro.recomeca()
 	if nova_fazenda: mundo.no_pronto = true; tamanho(); mundo.nova()
 	mundo.comecou = true
 	sincroniza_tela_web()
@@ -124,7 +134,44 @@ func mira_rato() -> void:                                        # no PC a cruz 
 	mundo.troca_mira()
 	if mundo.h.mirar and not mundo.toque and rato != Vector2.INF: mundo.poe_cruz(rato / fator); mundo.mirado()
 
+# ---------- papel ou relogio aberto na tela
+var pega := -1
+func mostrador() -> Rect2: var d := minf(size.y * .74, size.x * .80); return Rect2(size / 2 - Vector2(d, d) / 2 - Vector2(0, size.y * .03), Vector2(d, d))
+func le_quadro(e: InputEvent) -> void:
+	var D := mundo.dentro; var p := Vector2.INF; var apertou := false; var soltou := false
+	if e is InputEventScreenTouch: p = e.position; apertou = e.pressed; soltou = not e.pressed
+	elif e is InputEventMouseButton and not (mundo.toque and e.device == -1): p = e.position; apertou = e.pressed; soltou = not e.pressed
+	elif e is InputEventScreenDrag or (e is InputEventMouseMotion and pega >= 0): p = e.position
+	elif e is InputEventKey and e.pressed and not e.echo and e.physical_keycode in [KEY_E, KEY_ESCAPE, KEY_SPACE, KEY_ENTER]: D.fecha(); return
+	if p == Vector2.INF: return
+	if D.ver.tipo == "papel":
+		if apertou: D.fecha()
+		return
+	var r := mostrador(); var c := r.get_center(); var v := p - c; var a := atan2(v.x, -v.y)
+	if apertou:
+		if v.length() > r.size.x * .56: D.fecha(); return
+		var ah := (D.hora + D.minuto / 60.0) / 12.0 * TAU; var am := D.minuto / 60.0 * TAU; var ph := Vector2(sin(ah), -cos(ah)) * r.size.x * .20; var pm := Vector2(sin(am), -cos(am)) * r.size.x * .31
+		pega = 0 if v.distance_to(ph) < v.distance_to(pm) else 1
+	elif soltou: pega = -1; D.confere(); return
+	if pega >= 0 and v.length() > r.size.x * .05: D.ponteiro(a - (D.minuto / 60.0 / 12.0 * TAU if pega == 0 else 0.0), pega)
+var figura_aberta: Texture2D                                       # segura a imagem enquanto ela esta na tela
+func desenha_quadro() -> void:
+	var P := $Painel; var D := mundo.dentro; P.draw_rect(Rect2(Vector2.ZERO, size), Color(.03, .03, .035, .88))
+	if D.ver.tipo == "papel":
+		figura_aberta = load("res://arte/dentro/%s.png" % D.ver.tex); var t := figura_aberta; var q := t.get_size(); var e := minf(size.x * .8 / q.x, size.y * .70 / q.y); P.draw_texture_rect(t, Rect2(size / 2 - q * e / 2 - Vector2(0, size.y * .06), q * e), false, Color(.95, .93, .88)); linha(D.ver.texto, size.y * .90); return
+	var r := mostrador(); var c := r.get_center(); figura_aberta = load("res://arte/dentro/mostrador.png"); P.draw_texture_rect(figura_aberta, r, false)
+	for q in [[(D.hora + D.minuto / 60.0) / 12.0, .22, .030], [D.minuto / 60.0, .34, .018]]:
+		var u := Vector2(sin(q[0] * TAU), -cos(q[0] * TAU)); var l: Vector2 = u.orthogonal() * r.size.x * q[2]; var f: Vector2 = c + u * r.size.x * q[1]; P.draw_colored_polygon(PackedVector2Array([c - u * r.size.x * .05 + l * .6, c + u * r.size.x * q[1] * .7 + l, f, c + u * r.size.x * q[1] * .7 - l, c - u * r.size.x * .05 - l * .6]), Color("1a1512"))
+	P.draw_circle(c, r.size.x * .028, Color("1a1512")); linha("Arraste os ponteiros. Toque fora para sair", size.y * .94)
+func linha(t: String, y: float) -> void:                          # texto que quebra se a tela for estreita
+	var s := 16 * maxi(1, roundi(17 * ui / 16.0)); var L := [""]
+	for w in t.split(" "):
+		if fonte.get_string_size(L[-1] + " " + w, 0, -1, s).x > size.x * .92: L.append(w)
+		else: L[-1] = (L[-1] + " " + w).strip_edges()
+	for i in L.size(): texto(L[i], Vector2(size.x / 2, y - (L.size() - 1 - i) * s * 1.2), "f0dcae")
+
 func _input(e: InputEvent) -> void:
+	if mundo.comecou and fim < 0 and not mundo.dentro.ver.is_empty(): le_quadro(e); return
 	if e is InputEventKey and not e.pressed and e.physical_keycode==KEY_E and dono_acao==-2:
 		avaliar_acao(true)
 		return
@@ -138,6 +185,7 @@ func _input(e: InputEvent) -> void:
 			KEY_E: iniciar_acao(-2)
 			KEY_C: mundo.chuta()
 			KEY_Q: mira_rato()
+			KEY_X, KEY_1, KEY_2: mundo.troca_arma()
 			KEY_M: mundo.mudo = not mundo.mudo
 	elif e is InputEventMouseMotion:
 		if not mundo.toque:
@@ -194,13 +242,15 @@ func clique(p: Vector2, i: int) -> void:
 				mundo.atira()
 				if dedo<0: dedo=i; baixar=false; firme=true; toque_mira=p      # o dedo que atira só mexe a cruz se arrastar de verdade
 			"recarrega": mundo.recarrega()
+			"troca": mundo.troca_arma()
 		return
 	if mundo.h.mirar and dedo<0: dedo = i; baixar=false
 # Aceita o toque um pouco além do círculo. Nas bordas compartilhadas
 # vence o botão mais próximo, sem prioridade pela ordem dos comandos.
 func comandos() -> Array:
 	var lista := ["acao","mirar","atira"]
-	if (mundo.h.tiros<Mundo.PENTE and mundo.h.reserva>0) or mundo.h.rec>0: lista.append("recarrega")
+	if mundo.tem_doze(): lista.append("troca")
+	if (mundo.h.tiros<mundo.pente() and mundo.h.reserva>0) or mundo.h.rec>0: lista.append("recarrega")
 	return lista
 func acao_em(p: Vector2) -> String:
 	# Primeiro respeita a área visual real de cada botão. Isso impede que
@@ -212,7 +262,7 @@ func acao_em(p: Vector2) -> String:
 	# capturar o botão menor de mira.
 	var escolhido := ""
 	var melhor := 1.0
-	for nome in ["mirar", "acao", "atira"]:
+	for nome in ["mirar", "acao", "atira", "troca"]:
 		if not comandos().has(nome):
 			continue
 		var r := area(nome)
@@ -249,7 +299,7 @@ const ICONES := {
 func botao_acao(n:String,h:Dictionary)->void:
 	var p:CanvasItem=$Painel; var q:=area(n); var c:=q.get_center(); var r:=q.size.x*.5
 	var ativo:bool=botoes_pressionados.values().has(n) or (n=="mirar" and h.mirar)
-	var disp:bool=(n!="atira" or h.mirar) and (n!="recarrega" or (h.tiros < Mundo.PENTE and h.reserva > 0)) and h.morto<=0
+	var disp:bool=(n!="atira" or h.mirar) and (n!="recarrega" or (h.tiros < mundo.pente() and h.reserva > 0)) and h.morto<=0
 	var principal:=n=="atira"
 	var base:=Color("5c2628",.55) if ativo else Color("212126",.29)
 	var borda:=Color("ecc0a3",.88) if ativo else Color("a69d8c",.62 if disp else .38)
@@ -273,11 +323,17 @@ func botao_acao(n:String,h:Dictionary)->void:
 		if dono_acao!=-1 and not consumido:
 			var t:=clampf(float(Time.get_ticks_msec()-inicio_acao)/SEGURAR_MS,0,1)
 			p.draw_arc(c,r-3,-PI*.5,-PI*.5+TAU*t,48,Color("e8c18d"),3*ui,true)
+	if n=="troca":                                                 # a bala da outra arma
+		var w := r*(.17 if h.arma==1 else .24); var a := r*.55; var latao := Color("d3a85a",.9); var ponta := Color("c98a5a",.95) if h.arma==1 else Color("9a3a30",.95)
+		p.draw_rect(Rect2(c+Vector2(-w,a*.15),Vector2(w*2,a*.85)),latao)
+		if h.arma==1: p.draw_rect(Rect2(c+Vector2(-w,-a*.35),Vector2(w*2,a*.5)),latao); p.draw_circle(c+Vector2(0,-a*.4),w,ponta)
+		else: p.draw_rect(Rect2(c+Vector2(-w,-a),Vector2(w*2,a*1.15)),ponta)
+		return
 	var icone:Texture2D=ICONES[figura]
 	p.draw_texture_rect(icone,Rect2(c-d/2+Vector2(0,1.2),d),false,Color("09090a",.30))
 	p.draw_texture_rect(icone,Rect2(c-d/2,d),false,cor)
 	if n=="recarrega" and h.rec>0:
-		p.draw_arc(c,r-3,-PI*.5,-PI*.5+TAU*(1-h.rec/Mundo.RECARGA),48,Color("d3b48a"),3.0,true)
+		p.draw_arc(c,r-3,-PI*.5,-PI*.5+TAU*(1-h.rec/mundo.demora()),48,Color("d3b48a"),3.0,true)
 func desenha() -> void:
 	var P := $Painel; var k := float(ponto); var h: Dictionary = mundo.h; var z := (3.1 if mundo.toque else 2.2) * ui; var c := area("som").get_center()
 	for nome in ["som","cheia"]:
@@ -293,8 +349,9 @@ func desenha() -> void:
 		for b in [["abre_cheia", "4a1a1c", "Ver a fazenda nova", 61], ["abre_assim", "333a3c", "Jogar o resto do jogo", 120]]: P.draw_rect(area(b[0]), Color("17141f")); P.draw_rect(area(b[0]).grow(-3 * gi()), Color(b[1])); escreve(b[2], b[3], 16, "d3dcc0")
 		return
 	for i in 4: P.draw_rect(Rect2((8 + i * 11) * k, 8 * k, 10 * k, 7 * k), Color("17141f")); P.draw_rect(Rect2((9 + i * 11) * k, 9 * k, 8 * k, 5 * k), Color("934a4c" if i < h.vida else "333a3c"))
-	var cheio := int((1 - h.rec / Mundo.RECARGA) * 12) if h.rec > 0 else int(h.tiros)
-	for i in 12: P.draw_rect(Rect2((8 + i * 4) * k, 18 * k, 4 * k, 9 * k), Color("17141f")); P.draw_rect(Rect2((9 + i * 4) * k, 19 * k, 2 * k, 7 * k), Color("d3b48a" if i < cheio else "333a3c"))
+	var cheio := int((1 - h.rec / mundo.demora()) * mundo.pente()) if h.rec > 0 else int(h.tiros)
+	if h.get("arma", 0) == 1: for i in 5: P.draw_rect(Rect2((8 + i * 8) * k, 18 * k, 7 * k, 9 * k), Color("17141f")); P.draw_rect(Rect2((9 + i * 8) * k, 19 * k, 5 * k, 5 * k), Color("9a3a30" if i < cheio else "333a3c")); P.draw_rect(Rect2((9 + i * 8) * k, 24 * k, 5 * k, 2 * k), Color("d3a85a" if i < cheio else "333a3c"))
+	else: for i in 12: P.draw_rect(Rect2((8 + i * 4) * k, 18 * k, 4 * k, 9 * k), Color("17141f")); P.draw_rect(Rect2((9 + i * 4) * k, 19 * k, 2 * k, 7 * k), Color("d3b48a" if i < cheio else "333a3c"))
 	texto(str(h.reserva), Vector2(70 * k, 27 * k))
 	if mundo.comecou and fim < 0: var meta := mundo.laco.objetivo(); if meta != "": var tam := 16 * maxi(1, roundi(17 * ui / 16.0)); var larg := fonte.get_string_size(meta, 0, -1, tam).x; P.draw_rect(Rect2((size.x - larg) * .5 - 8 * ui, 20 * ui - tam * .6, larg + 16 * ui, tam * 1.2), Color(.09, .08, .12, .75)); texto(meta, Vector2(size.x * .5, 20 * ui), "f0dcae")
 	if mundo.h.get("aviso_item",0.0)>0: texto(h.get("aviso_texto",""),Vector2(size.x*.5,45*ui))
@@ -311,6 +368,8 @@ func desenha() -> void:
 		for n in comandos():
 			botao_acao(n,h)
 
+	if mundo.dentro.escuro() > 0: P.draw_rect(Rect2(Vector2.ZERO, size), Color(0, 0, 0, mundo.dentro.escuro()))
+	if not mundo.dentro.ver.is_empty() and fim < 0: desenha_quadro(); return
 	if h.dor > .55 and fim < 0:                                  # levou mordida: a borda da tela fecha em vermelho
 		var b := roundf((h.dor - .55) / .35 * 9) * k
 		for r in [Rect2(0, 0, size.x, b), Rect2(0, size.y - b, size.x, b), Rect2(0, 0, b, size.y), Rect2(size.x - b, 0, b, size.y)]: P.draw_rect(r, Color("6a1a1c", .85))
