@@ -78,6 +78,8 @@ func executa() -> void:
 	var esticou := 0.0
 	var separacao_chute := 10.0
 	var ossos_chute := true
+	var apoio_inicial := Vector3.INF
+	var deriva := 0.0
 	var joelho_recolhido := false
 	var extensao_diagonal := false
 	for i in 110:
@@ -89,6 +91,10 @@ func executa() -> void:
 			var coxa: Vector3 = F.gpos[Gente.CANELA_D]-F.gpos[Gente.COXA_D]
 			var canela: Vector3 = F.gpos[Gente.PE_D]-F.gpos[Gente.CANELA_D]
 			if coxa.y > .06 and coxa.z > .30 and canela.y < -.30: joelho_recolhido = true
+			if h.soco/Mundo.CHUTE>.32 and h.soco/Mundo.CHUTE<.70:
+				var base: Vector3 = F.global_transform*F.gpos[Gente.PE_E]
+				if not apoio_inicial.is_finite(): apoio_inicial=base
+				deriva=maxf(deriva,base.distance_to(apoio_inicial))
 			var pe: Vector3 = F.ggiro[Gente.PE_D] * Vector3.BACK
 			if joelho_recolhido and coxa.normalized().dot(canela.normalized()) > .96 and coxa.z > .30 and canela.z > .30 and pe.y > .50 and pe.z > .35:
 				extensao_diagonal=true
@@ -98,6 +104,7 @@ func executa() -> void:
 	verifica(maior>=1.65,"chute afasta o zumbi (distância máxima %.2f m)"%maior)
 	verifica(z.vida<4.0,"chute acerta o zumbi")
 	verifica(esticou>.35,"perna estende à frente (%.2f m)"%esticou)
+	verifica(apoio_inicial.is_finite() and deriva<.025,"pé de apoio durante a extensão: %.3f m"%deriva)
 	verifica(ossos_chute,"chute mantém todos os comprimentos dos ossos")
 	verifica(joelho_recolhido and extensao_diagonal,"joelho sobe e dobra antes da extensão; pé diagonal")
 	verifica(separacao_chute>=.644,"chute não atravessa o corpo (%.3f m)"%separacao_chute)
@@ -118,6 +125,18 @@ func executa() -> void:
 	verifica(min_peito>=.45 and min_cabeca>=.29,"tronco e cabeça não atravessam alvo (%.3f / %.3f m)"%[min_peito,min_cabeca])
 	verifica(min_boca<=.37 and min_boca>=.16,"boca alcança superfície sem penetrar (%.3f m)"%min_boca)
 	verifica(h.vida==3,"mordida causa exatamente um ponto de dano")
+	verifica(h.get("reacao",0.0)>0 and h.empurra.length()>0,"protagonista reage ao contato")
+	h.dor=0; z.bote=Mundo.MORDIDA; z.p=Vector2(0,3.9)
+	for i in 40:
+		if i==18: h.p=Vector2(2,3)
+		m.zumbi(z,1.0/60)
+	verifica(h.vida==3,"desvio durante mordida evita dano")
+	m.reacao_tiro(z,Gente.BRACO_E)
+	m.fere(z,.7,Vector3(0,1.4,3.9),1.3,Gente.BRACO_E)
+	verifica(z.bote==0 and z.braco_ferido>0,"tiro no braço interrompe bote")
+	m.reacao_tiro(z,Gente.CANELA_D)
+	m.fere(z,.7,Vector3(0,.5,3.9),1.3,Gente.CANELA_D)
+	verifica(z.manca>3 and z.membro==Gente.CANELA_D,"lesão localizada na perna")
 	# Morte intacta: todos os ossos mantêm comprimento de repouso e pose finita.
 	for g: Gente in [F,z.g,m.zumbis[1].g,m.zumbis[2].g]:
 		g.morre(Vector3(.3,0,-1),3.0)

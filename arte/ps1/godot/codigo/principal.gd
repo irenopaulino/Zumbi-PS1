@@ -31,59 +31,52 @@ func area(n: String) -> Rect2:
 		"abre_assim": return Rect2(size / 2 + Vector2(-130, 98) * gi(), Vector2(260, 44) * gi())
 	return Rect2()
 var tela_web_pronta := false
-var erro_tela_web: JavaScriptObject
+var retorno_web: JavaScriptObject
 func prepara_tela_web() -> void:
 	if not OS.has_feature("web"): return
-	var janela = JavaScriptBridge.get_interface("window")
-	erro_tela_web = JavaScriptBridge.create_callback(func(_args): recado = 5.0)
-	janela.zumbiErroTela = erro_tela_web
-	tela_web_pronta = JavaScriptBridge.eval("""
-		(() => {
-			const canvas = document.getElementById('canvas') || document.querySelector('canvas');
-			if (!canvas || !window.PointerEvent) return false;
-			const fail = () => window.zumbiErroTela?.();
-			const toggle = () => {
-				try {
-					const active = document.fullscreenElement || document.webkitFullscreenElement;
-					const el = active ? document : document.documentElement;
-					const request = active ? (document.exitFullscreen || document.webkitExitFullscreen) :
-						(el.requestFullscreen || el.webkitRequestFullscreen);
-					if (!request) { fail(); return; }
-					Promise.resolve(request.call(el)).catch(fail);
-				} catch (_) { fail(); }
-			};
-			const rectAt = (e, r) => {
-				const b = canvas.getBoundingClientRect();
-				const x = (e.clientX - b.left) / b.width, y = (e.clientY - b.top) / b.height;
-				return x >= r[0] && x <= r[0]+r[2] && y >= r[1] && y <= r[1]+r[3];
-			};
-			const pending = new Map();
-			canvas.addEventListener('pointerdown', e => {
-				if (e.button !== 0) return;
-				const r = (window.zumbiTelaAreas || []).find(r => rectAt(e, r));
-				if (r) pending.set(e.pointerId, r);
-			}, true);
-			window.addEventListener('pointerup', e => {
-				const r = pending.get(e.pointerId);
-				pending.delete(e.pointerId);
-				if (r && rectAt(e, r)) toggle();
-			}, true);
-			window.addEventListener('pointercancel', e => pending.delete(e.pointerId), true);
-			window.addEventListener('keydown', e => {
-				if (!e.repeat && e.code === 'KeyF') toggle();
-			}, true);
-			return true;
-		})()
-	""") == true
+	retorno_web = JavaScriptBridge.create_callback(func(args):
+		if args[0]=="play":
+			if args[1]: mundo.toque=true
+			tamanho()
+			inicio()
+		else: recado=5.0)
+	JavaScriptBridge.get_interface("window").retornoJogo = retorno_web
+	JavaScriptBridge.eval("""
+	(() => {
+		const canvas=document.querySelector('canvas');
+		const toggle=()=>{
+			const active=document.fullscreenElement || document.webkitFullscreenElement;
+			const el=active?document:document.documentElement;
+			const fn=active?(document.exitFullscreen||document.webkitExitFullscreen):(el.requestFullscreen||el.webkitRequestFullscreen);
+			try { Promise.resolve(fn.call(el)).catch(()=>window.retornoJogo('erro')); }
+			catch(e){ window.retornoJogo('erro'); }
+		};
+		const buttons=['Tela cheia','Jogar em tela cheia'].map((label,i)=>{
+			const b=document.createElement('button');
+			b.setAttribute('aria-label',label);
+			b.style.cssText='position:fixed;z-index:9999;background:transparent;border:0;padding:0;touch-action:manipulation;cursor:pointer';
+			b.onclick=e=>{toggle();if(i)window.retornoJogo('play',e.pointerType==='touch'||matchMedia('(pointer:coarse)').matches);canvas.focus();};
+			document.body.appendChild(b);
+			return b;
+		});
+		window.layoutJogo=areas=>buttons.forEach((b,i)=>{
+			const r=areas[i];
+			b.hidden=!r;
+			if(r)Object.assign(b.style,{left:r[0]*100+'%',top:r[1]*100+'%',width:r[2]*100+'%',height:r[3]*100+'%'});
+		});
+		window.addEventListener('keydown',e=>{if(!e.repeat && e.code==='KeyF')toggle();},true);
+		return true;
+	})()
+	""",true)
+	tela_web_pronta=true
 	sincroniza_tela_web()
 func sincroniza_tela_web() -> void:
-	if not tela_web_pronta or size.x <= 0 or size.y <= 0: return
+	if not tela_web_pronta or size.x<=0 or size.y<=0: return
 	var areas := []
-	var nomes := ["cheia"] if mundo.comecou else ["cheia","abre_cheia"]
-	for nome in nomes:
-		var r := area(nome)
+	for nome in (["cheia"] if mundo.comecou else ["cheia","abre_cheia"]):
+		var r:=area(nome)
 		areas.append([r.position.x/size.x,r.position.y/size.y,r.size.x/size.x,r.size.y/size.y])
-	JavaScriptBridge.eval("window.zumbiTelaAreas = " + JSON.stringify(areas))
+	JavaScriptBridge.eval("window.layoutJogo("+JSON.stringify(areas)+")",true)
 func inicio() -> void:
 	mundo.comecou = true
 	sincroniza_tela_web()

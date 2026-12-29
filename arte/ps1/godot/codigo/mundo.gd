@@ -12,7 +12,7 @@ const CAMERAS := [                                                # [onde fica, 
 const RAIO_HOMEM := .33
 const RAIO_ZUMBI := .32
 const SOCO := .55
-const CHUTE := 1.1666667
+const CHUTE := .88
 const MORDIDA := .95
 const DIST_MORDIDA := .84                                                 # segundos de um golpe
 static var materiais_cenario := []
@@ -264,7 +264,7 @@ func mirado() -> void:
 		if hit != null: longe=minf(longe,o.distance_to(hit))
 	for z in zumbis:
 		if z.vida <= 0: continue
-		for k in [[Gente.CABECA, .15, .10], [Gente.PEITO, .24, .08], [Gente.PELVE, .22, 0.0], [Gente.CANELA_D, .16, 0.0], [Gente.CANELA_E, .16, 0.0]]:
+		for k in [[Gente.CABECA, .15, .10], [Gente.PEITO, .24, .08], [Gente.PELVE, .22, 0.0], [Gente.BRACO_D,.105,0.0],[Gente.BRACO_E,.105,0.0],[Gente.ANTE_D,.095,0.0],[Gente.ANTE_E,.095,0.0],[Gente.COXA_D,.12,-.15],[Gente.COXA_E,.12,-.15],[Gente.CANELA_D, .16, 0.0], [Gente.CANELA_E, .16, 0.0]]:
 			var c: Vector3 = z.g.esq.global_transform * z.g.esq.get_bone_global_pose(k[0]) * Vector3(0, k[2], 0); var t := (c - o).dot(d); if t > 0 and t < longe and (o + d * t).distance_to(c) < k[1]: longe = t; h.quem = z; h.parte = k[0]
 	h.alvo3 = o + d * longe
 	# A boca da arma também precisa de uma linha livre até o impacto.
@@ -304,7 +304,9 @@ func atira() -> void:
 	var b := homem.boca(); var d: Vector3 = (h.alvo3 - b).normalized(); var lado := d.cross(Vector3.UP).normalized(); homem.tiro(); homem.vazia = h.tiros <= 0;  h.empurra -= Vector2(d.x, d.z) * .35
 	fagulha(b - d * .14 + Vector3(0, .03, 0), lado * randf_range(1.0, 1.7) + Vector3(0, randf_range(1.0, 1.6), 0) - d * .4, 1.6, .011, Color("d3a85a"), 1)
 	for k in 4: fagulha(b + d * .06 * k, d * (1.1 - k * .2) + Vector3(0, .25 + .1 * k, 0), randf_range(.14, .32), .012 + .006 * k, Color("b9beb4") if k % 2 else Color("98a19a"))
-	if h.quem: fere(h.quem, 9.0 if h.parte == Gente.CABECA else 1.0 if h.parte == Gente.PEITO or h.parte == Gente.PELVE else .7, h.alvo3, 1.3, h.parte); toca("cabeca" if h.parte == Gente.CABECA else "acerta", 0,h.alvo3)
+	if h.quem:
+		reacao_tiro(h.quem,h.parte)
+		fere(h.quem, 9.0 if h.parte == Gente.CABECA else 1.0 if h.parte == Gente.PEITO or h.parte == Gente.PELVE else .7, h.alvo3, 1.3, h.parte); toca("cabeca" if h.parte == Gente.CABECA else "acerta", 0,h.alvo3)
 	else:                                                        # bala na madeira, na lata ou na terra levanta lasca
 		for k in 6: fagulha(h.alvo3 - d * .04, -d * randf_range(.4, 1.6) + Vector3(randf_range(-.8, .8), randf_range(.3, 1.6), randf_range(-.8, .8)), randf_range(.2, .45), randf_range(.018, .04), [Color("a98a66"), Color("6e5236"), Color("c4a57c")][k % 3])
 	if h.tiros <= 0: recarrega()
@@ -325,12 +327,40 @@ func chuta() -> void:
 	if h.morto > 0 or h.rec > 0 or h.soco > 0: return
 	h.soco=CHUTE; h.chutando=true; h.bateu=false; h.pede=false; h.chute_raiz=Vector2.ZERO
 	h.v=Vector2.ZERO; h.mirar=false; toca("golpe",0); vira_para_ameaca(1.55)
+func reacao_tiro(z: Dictionary,osso: int) -> void:
+	z.membro=osso
+	z.reacao=.42
+	z.v=Vector2.ZERO
+	if osso>=Gente.COXA_D:
+		z.manca=3.2
+	elif osso in [Gente.BRACO_D,Gente.BRACO_E,Gente.ANTE_D,Gente.ANTE_E]:
+		z.braco_ferido=2.5
+
+func pose_ferido(z: Dictionary,g: Gente,dt: float) -> void:
+	z.braco_ferido=maxf(0,z.get("braco_ferido",0.0)-dt)
+	z.reacao=maxf(0,z.get("reacao",0.0)-dt)
+	var osso: int=z.get("membro",Gente.PEITO)
+	var lado := -1.0 if osso in [Gente.BRACO_D,Gente.ANTE_D,Gente.COXA_D,Gente.CANELA_D] else 1.0
+	var peso := sin(PI*pow(1.0-z.reacao/.42,.55))
+	if osso>=Gente.COXA_D:
+		var queda := peso+.28*smoothstep(0,.4,z.manca)*maxf(0,sin(z.fase*TAU)*lado)
+		g.alto-=.07*queda
+		g.soma(Gente.COXA_D if lado<0 else Gente.COXA_E,-18*queda)
+		g.soma(Gente.CANELA_D if lado<0 else Gente.CANELA_E,31*queda)
+		g.soma(Gente.PEITO,10*queda,0,7*lado*queda)
+	elif osso in [Gente.BRACO_D,Gente.ANTE_D,Gente.BRACO_E,Gente.ANTE_E]:
+		g.soma(Gente.BRACO_D if lado<0 else Gente.BRACO_E,25*smoothstep(0,.45,z.braco_ferido),0,10*lado*peso)
+		g.soma(Gente.PEITO,0,14*lado*peso)
+	else:
+		g.soma(Gente.PEITO,-12*peso)
+		g.soma(Gente.CABECA,8*peso)
+
 func fere(z: Dictionary, quanto: float, onde: Vector3, forca: float, parte := Gente.PEITO) -> void:
 	var d: Vector2 = (z.p - h.p).normalized(); var d3 := Vector3(d.x, .12, d.y); var testa := parte == Gente.CABECA; z.vida -= quanto; z.dor = .55; z.bote = 0; z.empurra = d * minf(forca,6.8) * 1.7
 	respinga(onde, 26 if testa else 14, d3 * 1.8 + Vector3(0, .5 if testa else .2, 0)); respinga(onde, 5, -d3 * .8); suja(Vector3(z.p.x + d.x * randf_range(.3, .9), 0, z.p.y + d.y * randf_range(.3, .9)), randf_range(.14, .28)); h.acertou = .14
 	var ombro: int = parte; if parte == Gente.PEITO: var l: Vector3 = z.g.global_transform.affine_inverse() * onde; ombro = Gente.BRACO_D if l.x < -.05 else Gente.BRACO_E if l.x > .05 else Gente.PEITO
 	z.g.tranco(Gente.PEITO, d3, 4.2 * forca); z.g.tranco(ombro if ombro < Gente.COXA_D else Gente.PELVE, d3, 4.5 * forca); z.g.tranco(Gente.CABECA, -d3 if parte != Gente.CABECA else d3, 5.0); z.g.torce((-1.0 if ombro == Gente.BRACO_D else 1.0 if ombro == Gente.BRACO_E else 0.0) * -9.0 * forca)
-	if parte >= Gente.COXA_D: z.manca = 1.6; z.g.assenta(2.2)
+	if parte >= Gente.COXA_D: z.manca = maxf(z.manca,1.6); z.g.assenta(2.2)
 	if z.vida <= 0: h.mortos += 1; z.cai = .001; z.g.morre(d3, 2.7 if testa else minf(3.4,1.5*forca), parte); impacto(.085, .3, 45)
 	else:
 		impacto(.045, .1, 20)
@@ -417,6 +447,12 @@ func _physics_process(dt: float) -> void:
 		h.rr = h.rec > 0
 		h.fuma = maxf(0, h.get("fuma", 0.0) - dt); if h.fuma > 0 and h.sobe > .5 and randf() < dt * 26: fagulha(F.boca(), Vector3(randf_range(-.06, .06), randf_range(.25, .4), 0), randf_range(.4, .7), (.008 + .007 * h.fuma), Color("b9beb4"))      # o cano fica soltando fumaça
 		F.position = Vector3(h.p.x, 0, h.p.y); F.rotation.y = h.giro
+		h.reacao=maxf(0,h.get("reacao",0.0)-dt)
+		if h.reacao>0 and h.soco<=0:
+			var peso := sin(h.reacao/.28*PI)
+			F.soma(Gente.BARRIGA,10*peso,0,-9*h.lado_dor*peso)
+			F.soma(Gente.PEITO,6*peso,12*h.lado_dor*peso)
+			F.soma(Gente.CABECA,-9*peso)
 		F.aplica(dt); camera(dt_camera)
 	F.position = Vector3(h.p.x, 0, h.p.y); F.rotation.y = h.giro; h.sombra.position = Vector3(h.p.x, .014, h.p.y); F.mat.set_shader_parameter("apaga", .25 if h.dor > .75 else 0.0)
 	for z in zumbis.duplicate(): zumbi(z, dt)
@@ -445,6 +481,8 @@ func zumbi(z: Dictionary, dt: float) -> void:
 		z.geme = randf_range(7.0,13.0)
 		if comecou and h.morto <= 0 and z.bote <= 0 and z.dor <= 0 and e.length() < 11.0: voz_zumbi(z,"geme")
 	z.empurra *= exp(-(5.0 if z.dor>.6 else 7.0) * dt); z.p = anda_corpo(z.p, z.empurra * dt, RAIO_ZUMBI, z); z.manca = maxf(0, z.manca - dt); var quer := Vector2.ZERO; g.arrasta(z.fase, tempo + z.vel * 40, 0.0, smoothstep(3.4, 1.3, e.length()) if comecou and h.morto <= 0 else 0.0, z.v.length() < .06 and z.dor <= 0 and z.bote <= 0)
+	pose_ferido(z,g,dt)
+	z.pausa=maxf(0,z.get("pausa",0.0)-dt)
 	if z.dor > 0: z.dor -= dt; z.fase -= z.empurra.length() * dt / g.passada("zumbi%d" % g.jeito)
 	elif z.bote > 0:
 		var antes: float=z.bote; z.bote=maxf(0,z.bote-dt)
@@ -457,22 +495,27 @@ func zumbi(z: Dictionary, dt: float) -> void:
 		var dist := e.length()
 		var dir := e.normalized()
 		var giro_alvo := atan2(dir.x,dir.y)
-		z.giro=lerp_angle(z.giro,giro_alvo,1.0-exp(-18*dt))
+		if u<.29: z.giro=rotate_toward(z.giro,giro_alvo,dt*5.0)
+		if z.bote<=0: z.pausa=.38
 		g.rotation.y=z.giro; g.position=Vector3(z.p.x,0,z.p.y)
 		g.morde(u,tempo,Vector3(h.p.x,1.43,h.p.y))
 		# O dano acontece uma única vez, no contato da mordida.
 		if antes>MORDIDA*.51 and z.bote<=MORDIDA*.51 and dist<=.96 and absf(angle_difference(z.giro,giro_alvo))<.45 and h.morto<=0 and h.dor<=0:
-			h.vida-=1; h.dor=.9; h.empurra=dir*1.85
+			h.vida-=1; h.dor=1.05; h.empurra=dir*2.35
+			h.v*=.25
+			h.pede=false
+			h.reacao=.28
+			h.lado_dor=dir.dot(Vector2(cos(h.giro),-sin(h.giro)))
 			toca("dor"); toca("mordida",-2,Vector3(h.p.x,1.43,h.p.y)); impacto(.065,.21,35)
 			homem.tranco(Gente.PEITO,Vector3(dir.x,0,dir.y),3.5)
 			homem.tranco(Gente.CABECA,Vector3(dir.x,0,dir.y),2.8)
 			respinga(Vector3(h.p.x-dir.x*.18,1.48,h.p.y-dir.y*.18),5,Vector3(dir.x,.2,dir.y))
 			if h.vida<=0: h.morto=.001
 	elif not comecou or h.morto>0: pass
-	elif e.length()<.98:
+	elif e.length()<.98 and z.pausa<=0 and h.dor<=0 and absf(angle_difference(z.giro,atan2(e.x,e.y)))<.5 and (z.braco_ferido<=0 or e.length()<.82):
 		z.bote=MORDIDA; z.v=Vector2.ZERO
 		voz_zumbi(z,"ataca"); z.geme=randf_range(5.0,9.0)
-
+	elif e.length()<.84: quer=Vector2.ZERO
 	else:
 		var d := e.normalized(); for o in zumbis: if o != z and o.vida > 0 and o.p.distance_to(z.p) < 1.1: d += (z.p - o.p).normalized() * (1.1 - o.p.distance_to(z.p)) * 3.5
 		var cadencia := 1.0 + .13 * sin(z.fase * TAU + g.lado_manca * 1.2) + .05 * cos(z.fase * TAU * 2.0)

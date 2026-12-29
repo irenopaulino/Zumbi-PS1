@@ -346,29 +346,46 @@ func limita_soco() -> void:
 # Chute frontal de empurrão: pernas em poses anatômicas explícitas (joelho recolhido, extensão, pé diagonal).
 # O movimento de braços deriva da captura CMU 135_04.
 # O movimento horizontal é tratado pelo controlador com colisão.
+var apoio := Vector3.ZERO
 func chuta(u: float) -> Vector2:
+	# Guarda da captura, pernas resolvidas separadamente no espaço da pelve.
 	toca("chuta",u,false)
-	var deslocamento := solto
-	solto = Vector2.ZERO
-	return deslocamento
+	if nome!="chuta":
+		apoio = Vector3(.18,.078,.03)
+	var carga := smoothstep(0,.20,u)*(1.0-smoothstep(.70,.98,u))
+	var recolhe := smoothstep(.06,.31,u)*(1.0-smoothstep(.68,.94,u))
+	var golpe := smoothstep(.31,.465,u)*(1.0-smoothstep(.50,.68,u))
+	var avanco := .14*golpe
+	alto = lerpf(alto,.965-.012*golpe,carga)
+	solto = Vector2(.103*carga,0)
+	raiz = Vector3(solto.x,alto,lugar[0].z)
+	poe(PEITO,Quaternion(Vector3.RIGHT,deg_to_rad(-17.0)),golpe)
+	poe(CABECA,Quaternion.IDENTITY,golpe)
+	var pe_base := apoio-Vector3(0,0,avanco)
+	perna(1,pe_base,Vector3(.16,0,1),Quaternion(Vector3.UP,.46*golpe),carga)
+	var quadril := onde(COXA_D)
+	var camara := quadril+Vector3(-.025,-.365,.39)
+	var esticado := quadril+Vector3(-.015,.085,.90)
+	var alvo := camara.lerp(esticado,golpe)
+	var pe := Quaternion(Vector3.RIGHT,deg_to_rad(12.0-74.0*golpe))
+	perna(-1,alvo,Vector3(0,1,.40),pe,recolhe)
+	return Vector2(0,avanco)
 func ponta_chute() -> Vector3:
 	return onde(PE_D)-raiz+Vector3(lugar[0].x,alto,lugar[0].z)+gira_de(PE_D)*Vector3(0,-.035,.14)
 
 func perna(l: int, t: Vector3, polo: Vector3, pe: Quaternion, k := 1.0) -> void:
 	var o := COXA_D if l < 0 else COXA_E
 	var s := onde(o); var a: Vector3 = lugar[o+1]-lugar[o]; var b: Vector3 = lugar[o+2]-lugar[o+1]
-	var A := a.length(); var B := b.length(); var d := t-s; var D := clampf(d.length(),.10,A+B-.025)
+	var A := a.length(); var B := b.length(); var d := t-s; var D := clampf(d.length(),.10,A+B-.0025)
 	if d.length_squared() < .0001: return
 	d = d.normalized(); var p := polo-d*polo.dot(d)
 	if p.length_squared()<.001: p = Vector3.RIGHT
 	p = p.normalized()
 	var w := acos(clampf((A*A+D*D-B*B)/(2*A*D),-1,1))
 	var e := d*cos(w)*A + p*sin(w)*A; var f := d*D-e
-	var n0 := a.cross(b).normalized(); var n := e.cross(f).normalized()
-	if n0.length_squared()<.001 or n.length_squared()<.001: return
-	var F := func(v: Vector3, m: Vector3) -> Basis: v=v.normalized(); return Basis(v,m,v.cross(m))
-	poe(o,Quaternion((F.call(e,n)*F.call(a,n0).inverse()).orthonormalized()),k)
-	poe(o+1,Quaternion((F.call(f,n)*F.call(b,n0).inverse()).orthonormalized()),k)
+	# Arcos mínimos preservam a orientação lateral e evitam torção da canela.
+	poe(o,Quaternion(a.normalized(),e.normalized()),k)
+	poe(o+1,Quaternion(b.normalized(),f.normalized()),k)
 	poe(o+2,pe,k)
 
 # Mordida: antecipa a cabeça, projeta o tronco e recolhe. Nenhum avanço por dentro.
