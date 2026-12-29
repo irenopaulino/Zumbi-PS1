@@ -288,6 +288,7 @@ func desenha() -> void:
 	var cheio := int((1 - h.rec / Mundo.RECARGA) * 12) if h.rec > 0 else int(h.tiros)
 	for i in 12: P.draw_rect(Rect2((8 + i * 4) * k, 18 * k, 4 * k, 9 * k), Color("17141f")); P.draw_rect(Rect2((9 + i * 4) * k, 19 * k, 2 * k, 7 * k), Color("d3b48a" if i < cheio else "333a3c"))
 	texto(str(h.reserva), Vector2(70 * k, 27 * k))
+	if mundo.comecou and fim < 0: var meta := mundo.laco.objetivo(); if meta != "": var tam := 16 * maxi(1, roundi(17 * ui / 16.0)); var larg := fonte.get_string_size(meta, 0, -1, tam).x; P.draw_rect(Rect2((size.x - larg) * .5 - 8 * ui, 20 * ui - tam * .6, larg + 16 * ui, tam * 1.2), Color(.09, .08, .12, .75)); texto(meta, Vector2(size.x * .5, 20 * ui), "f0dcae")
 	if mundo.h.get("aviso_item",0.0)>0: texto(h.get("aviso_texto",""),Vector2(size.x*.5,45*ui))
 	if mundo.toque and fim < 0:
 		var q := area("alavanca"); var centro := q.get_center(); var raio := q.size.x*.5

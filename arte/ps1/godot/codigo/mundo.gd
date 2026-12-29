@@ -12,6 +12,7 @@ const CAMERAS := [                                                # [onde fica, 
 	[Vector3(-12.6, 2.4, 6.4), Vector3(-6.4, 1.1, -.4), 52.0, Rect2(-10.6, -5, 3.4, 7.1)],
 	[Vector3(5.2, 3.0, -8.4), Vector3(-2.4, 1.0, -3.8), 52.0, Rect2(-7.2, -5, 9.8, 1.9)],
 	[Vector3(-10.2, 2.0, 5.4), Vector3(-4.4, 1.25, .4), 52.0, Rect2(-7.2, -.2, 2.6, 2.3)],
+	[Vector3(40.7, 2.6, -13.0), Vector3(40.6, .8, -22.0), 50.0, Rect2(39.4, -21.4, 2.4, 5.6)],
 	[Vector3(9.5, 2.6, 9.4), Vector3(17.5, 1.1, 3.0), 48.0, Rect2(12.6, -5, 9.4, 13)],
 	[Vector3(21.0, 2.6, 9.0), Vector3(29.5, 1.3, 1.8), 50.0, Rect2(22.0, -5, 10.0, 13)],
 	[Vector3(37.0, 2.6, 11.8), Vector3(34.8, 2.2, -10), 54.0, Rect2(32.0, -3.0, 12.0, 13)],
@@ -26,6 +27,7 @@ const CAMERAS := [                                                # [onde fica, 
 	[Vector3(36.8, 2.4, -113.0 + 4.6), Vector3(43.0, .5, -112.0), 72.0, Rect2(35.7, -113.0, 9.6, 5.0)],
 	[Vector3(42.0, 2.7, -96.0), Vector3(40.3, 1.6, -109.0), 56.0, Rect2(31.0, -108.0, 22.0, 13.0)],
 	[Vector3(48.0, 3.4, -119.0), Vector3(40.0, 1.0, -113.0), 56.0, Rect2(31.0, -118.0, 22.0, 10.0)],
+	[Vector3(45.3, 2.5, -13.2), Vector3(45.3, .9, -20.0), 56.0, Rect2(41.8, -20.6, 7.4, 6.6)],
 	[Vector3(39.0, 2.6, -121.0), Vector3(36.0, 1.4, -134.0), 52.0, Rect2(30.0, -130.0, 14.0, 13.0)],
 	[Vector3(40.6, 2.3, -130.5), Vector3(40.5, 2.0, -138.5), 62.0, Rect2(30.0, -148.0, 22.0, 18.0)],
 	[Vector3(94.5, 2.05, -62.6), Vector3(94.5, .8, -68.0), 64.0, Rect2(89.0, -71.0, 11.0, 9.0)],
@@ -161,16 +163,17 @@ func mata() -> void:                                             # pinheiros: pl
 		for k in 2: var d := Vector3(cos(a + k * PI / 2), 0, sin(a + k * PI / 2)) * w; var y := Vector3(0, w * 1.3, 0); m.quadra([p - d + y, p + d + y, p + d, p - d], Vector3(0, .8, .3), Rect2(.02, .02, .96, .96))
 	poe(m, "mato")
 
-var faz: Fazenda; var porta_fechada := Rect2(16.85, 1.4, .3, 4.8); var mortos_fazenda := false
+var laco: Laco
+var faz: Fazenda; var porta_fechada := Rect2(16.85, 1.4, .3, 4.8)
 func fazenda() -> void:
 	faz = Fazenda.new(); add_child(faz)
-	barreira.append_array(Fazenda.barreiras()); barreira.append(porta_fechada); redondos.append_array(Fazenda.circulos()); caixas.append_array(Fazenda.solidos())
+	barreira.append_array(Fazenda.barreiras()); barreira.append(porta_fechada); laco = Laco.new(); laco.m = self; add_child(laco); redondos.append_array(Fazenda.circulos()); caixas.append_array(Fazenda.solidos())
 # o portão da entrada e os mortos que esperam no milharal
 func fazenda_vive(dt: float) -> void:
-	if faz.vigia(h.p, dt): barreira.erase(porta_fechada)
-	if not mortos_fazenda and h.p.x > 25.0:
-		mortos_fazenda = true
-		for p in [Vector2(43.5, -8.0), Vector2(46.0, -11.0), Vector2(49.0, -7.0), Vector2(30.0, -7.5)]: nasce(p)
+	var tem: bool = h.get("chave", false)
+	if not tem and h.p.distance_to(Fazenda.PORTAO) < 2.0 and h.get("aviso_item", 0.0) <= 0: laco.avisa("Portão trancado")
+	if tem and faz.vigia(h.p, dt): barreira.erase(porta_fechada)
+	laco.vive()
 
 # ---------- quem anda
 # Item de teste no degrau da cabana.
@@ -221,7 +224,7 @@ func passagem() -> Vector2:                                      # para onde a p
 	return Vector2.ZERO
 
 func item_perto() -> bool:
-	if passagem() != Vector2.ZERO: return true
+	if passagem() != Vector2.ZERO or not laco.perto().is_empty(): return true
 	return (chave.visible and h.p.distance_to(Vector2(chave.position.x,chave.position.z))<=.68) or achado() != null
 
 func pegar_item() -> bool:
@@ -231,6 +234,7 @@ func pegar_item() -> bool:
 		h.p = vai; h.v = Vector2.ZERO; h.empurra = Vector2.ZERO; atual = -1; toca("passo0", 3)
 		h.aviso_texto = "Porão" if vai.x > 80.0 else "Lá fora"; h.aviso_item = 1.25
 		return true
+	if laco.usa(): return true
 	var o := achado()
 	if o == null:
 		chave.hide(); h.chave = true; h.aviso_texto = "Chave coletada"
@@ -251,9 +255,10 @@ func nova() -> void:
 	if homem: homem.queue_free(); h.sombra.queue_free()
 	for z in zumbis: z.g.queue_free(); z.sombra.queue_free()
 	zumbis = []; gotas = []; fagulhas = []; for n in nodoas: n.queue_free()
-	nodoas = []; mortos_fazenda = false; faz.aberto = false; faz.abertura = 0.0; if not barreira.has(porta_fechada): barreira.append(porta_fechada)
+	nodoas = []; faz.aberto = false; faz.abertura = 0.0; if not barreira.has(porta_fechada): barreira.append(porta_fechada)
 	homem = Gente.new(); add_child(homem); homem.monta(tex("homem")); h = {p = Vector2(.2, 3.2), v = Vector2.ZERO, giro = 0.0, fase = .25, vida = 4, tiros = PENTE, reserva = RESERVA, rec = 0.0, mira = 0.0, mirar = false, sobe = 0.0, espera = 0.0, coice = 0.0, soco = 0.0, chutando = false, golpe = 0, bateu = false, dor = 0.0, morto = 0.0, empurra = Vector2.ZERO, corre = false, sombra = mancha(Vector3.ZERO, Vector2(.95, .7)), alvo3 = Vector3(3, 1, 3), a = Vector3(3, 1, 3), quem = null, mortos = 0}
 	quadro = preload("res://codigo/camera_ancorada.gd").new(); atual=-1; camera(0.0); for p in [Vector2(-6.8, 3.4), Vector2(9.6, 2.6), Vector2(2.4, -4.4)]: nasce(p)
+	laco.nova()
 var nascidos := 0
 func nasce(p: Vector2) -> void: var g := Gente.new(); add_child(g); var tipo := "podre" if FileAccess.file_exists("res://gente/podre.json") and (nascidos % 2 == 0) else "zumbi"; nascidos += 1; g.monta(tex(tipo), .88, false, tipo, [0,4,1,2][(nascidos - 1) % 4]); zumbis.append({g = g, p = p, giro = 0.0, fase = randf(), vida = 4.0, dor = 0.0, bote = 0.0, cai = 0.0, geme = randf_range(1, 5), vel = randf_range(.9, 1.15), manca = 0.0, v = Vector2.ZERO, empurra = Vector2.ZERO, sombra = mancha(Vector3.ZERO, Vector2(.95, .7))})
 func anda_para(p: Vector2, d: Vector2, r: float) -> Vector2:     # encosta e escorrega
@@ -596,7 +601,7 @@ func _physics_process(dt: float) -> void:
 	F.position = Vector3(h.p.x, Casa.altura(h.p), h.p.y); F.rotation.y = h.giro; h.sombra.position = Vector3(h.p.x, Casa.altura(h.p) + .014, h.p.y); F.mat.set_shader_parameter("apaga", .25 if h.dor > .75 else 0.0)
 	fazenda_vive(dt)
 	for z in zumbis.duplicate(): zumbi(z, dt)
-	if comecou and h.morto <= 0: onda -= dt; if onda < 0 and zumbis.filter(func(z): return z.vida > 0 and z.p.distance_to(h.p) < 18.0).size() < 4: onda = 6.0; var onde := pontos_de_onda().filter(func(p): return p.distance_to(h.p) > 5); if not onde.is_empty(): nasce(onde.pick_random())
+	if comecou and h.morto <= 0 and not (h.p.x >= 18.0 and h.p.y > -23.0): onda -= dt; if onda < 0 and zumbis.filter(func(z): return z.vida > 0 and z.p.distance_to(h.p) < 18.0).size() < 4: onda = 6.0; var onde := pontos_de_onda().filter(func(p): return p.distance_to(h.p) > 5); if not onde.is_empty(): nasce(onde.pick_random())
 	for k in range(gotas.size() - 1, -1, -1): var g: Array = gotas[k]; g[1].y -= 9.8 * dt; g[0] += g[1] * dt; g[2] -= dt; var piso := Casa.altura(Vector2(g[0].x, g[0].z)) + .02; if g[0].y < piso: g[0].y = piso; g[1] = Vector3.ZERO
 	gotas = gotas.filter(func(g): return g[2] > 0)
 	for g in fagulhas:

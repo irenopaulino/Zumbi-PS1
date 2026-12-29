@@ -13,6 +13,7 @@ const AREAS := [Rect2(-10.6, -4.6, 29.0, 11.2), Rect2(17.0, 1.4, 21.0, 5.0), Rec
 	Rect2(41.45, -52.8, .9, 4.6), Rect2(35.0, -79.6, 13.0, 27.2),         # a tábua sobre a vala e o pomar
 	Rect2(38.83, -94.6, 1.8, 15.6), Rect2(32.0, -117.0, 20.0, 23.0),     # a ponte de ferro e a clareira da casa verde
 	Rect2(34.0, -128.0, 4.0, 12.0), Rect2(30.0, -148.0, 22.0, 21.0),           # a trilha e a cabana na mata
+	Rect2(41.6, -19.9, 7.5, 9.8),                                                # a frente do celeiro
 	Rect2(90.0, -70.0, 9.0, 7.0)]                                               # o porão (fica à parte)
 static func prende(p: Vector2) -> Vector2:
 	var melhor := p; var d := INF

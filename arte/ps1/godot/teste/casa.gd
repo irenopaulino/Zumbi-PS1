@@ -59,6 +59,28 @@ func executa() -> void:
 	for ponto in [Vector2(36.5, 3.6), Vector2(36.0, -7.0), Vector2(40.7, -10.0), Vector2(40.7, -19.0)]:
 		q = anda(m, q, ponto)
 		verifica(q.distance_to(ponto) < .2, "caminho livre até %s" % ponto)
+	# o laço da fazenda: cadeado, facão, mato, descanso e volta depois de morrer
+	for o in m.zumbis: o.p = Vector2(-9, 6)
+	verifica(anda(m, q, Vector2(40.7, -25.0)).y > -21.5, "o mato fecha a trilha")
+	for i in 3:
+		m.h.p = anda(m, Vector2(Laco.RODAS[i].x, -17.0), Laco.RODAS[i])
+		verifica(m.h.p.distance_to(Laco.RODAS[i]) < .4, "chega na roda %d" % i)
+		for k in Laco.SENHA[i] - 1: m.pegar_item()
+		if m.laco.rodas[i] != Laco.SENHA[i]: push_error("roda errada")
+	verifica(m.laco.aberta, "a senha abre o cadeado")
+	verifica(m.zumbis.filter(func(z): return z.has("id") and z.id >= 4).size() == 3, "o barulho chama mortos")
+	m.h.p = anda(m, m.h.p, Vector2(Laco.CAIXA.x, -19.4))
+	verifica(m.pegar_item() and m.laco.facao, "pega o facão")
+	for o in m.zumbis: o.p = Vector2(-9, 6)
+	m.h.p = Laco.PORTA; m.h.vida = 1
+	verifica(m.pegar_item() and m.h.vida == 4 and not m.laco.salvo.is_empty(), "descansa na casa e salva")
+	m.h.p = Vector2(40.7, -20.6)
+	verifica(m.pegar_item() and m.laco.cortado, "o facão corta o mato")
+	m.nova()
+	verifica(m.laco.facao and not m.laco.cortado and m.h.p.distance_to(Laco.PORTA) < .6 and m.h.chave, "morrer volta ao último descanso")
+	for o in m.zumbis: o.p = Vector2(-9, 6)
+	m.h.p = Vector2(40.7, -20.6); m.pegar_item()
+	m.laco.salvo = {}
 	for i in range(1, 25):
 		q = anda(m, q, Vector2(36.0 + m.faz.trilha_x(-19.0 - i), -19.0 - i))
 	verifica(q.y < -42.0, "trilha leva até o fim da mata")
@@ -91,7 +113,7 @@ func executa() -> void:
 	verifica(m.pegar_item() and m.h.vida == 4, "usa o curativo")
 	m.h.p = q
 	m.fazenda_vive(.016)
-	verifica(m.zumbis.size() > 3, "mortos esperam no milharal")
+	verifica(m.zumbis.any(func(z): return z.has("id")), "mortos esperam no milharal")
 	# a cabana na mata e o porão
 	for o in m.zumbis: o.p = Vector2(-9, 6)
 	q = anda(m, Vector2(42.75, -108.0), Vector2(42.75, -106.0))
