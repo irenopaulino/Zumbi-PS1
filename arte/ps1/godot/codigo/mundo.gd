@@ -5,10 +5,12 @@ const PENTE := 12
 const RECARGA := 1.3
 const NEBLINA := Color(20 / 31.0, 22 / 31.0, 20 / 31.0)
 const CAMERAS := [                                                # [onde fica, para onde olha, abertura, onde o homem tem que estar: x, z, largura, fundura]
-	[Vector3(-4.6, 1.35, 8.6), Vector3(.2, 1.35, 0), 44.0, Rect2(-9, 1.7, 11.6, 6)],
+	[Vector3(-4.6, 1.8, 9.8), Vector3(-1.0, 1.45, 0), 46.0, Rect2(-10.6, 2.1, 13.2, 5)],
 	[Vector3(11.6, 1.0, 5.6), Vector3(5.2, 1.05, 1.0), 46.0, Rect2(2.6, -5, 10, 13)],
-	[Vector3(3.3, 3.1, 4.6), Vector3(-1.2, .7, .5), 50.0, Rect2(-3.0, -1, 5.6, 2.7)],
-	[Vector3(-8.6, 1.5, 3.6), Vector3(-3.6, 1.1, -.6), 50.0, Rect2(-9, -5, 6.0, 6.7)]]
+	[Vector3(3.9, 2.0, 5.2), Vector3(-1.8, 1.25, .5), 52.0, Rect2(-4.6, -.2, 7.2, 2.3)],
+	[Vector3(-12.6, 2.4, 6.4), Vector3(-6.4, 1.1, -.4), 52.0, Rect2(-10.6, -5, 3.4, 7.1)],
+	[Vector3(5.2, 3.0, -8.4), Vector3(-2.4, 1.0, -3.8), 52.0, Rect2(-7.2, -5, 9.8, 1.9)],
+	[Vector3(-10.2, 2.0, 5.4), Vector3(-4.4, 1.25, .4), 52.0, Rect2(-7.2, -.2, 2.6, 2.3)]]
 const RAIO_HOMEM := .33
 const RAIO_ZUMBI := .32
 const SOCO := .55
@@ -70,29 +72,14 @@ func chao() -> void:
 	var m := Malha.new(); m.quadra([Vector3(-14, 0, -12), Vector3(18, 0, -12), Vector3(18, 0, 20), Vector3(-14, 0, 20)], Vector3.UP, Rect2(0, 0, 1, 1), Vector2i(40, 40), Color(.88, .88, .9), Color(.88, .88, .9)); poe(m, "chao")
 	m = Malha.new(); for q in [[-60, -60, 120, 48], [-60, 20, 120, 40], [-60, -12, 46, 32], [18, -12, 42, 32]]: m.quadra([Vector3(q[0], 0, q[1]), Vector3(q[0] + q[2], 0, q[1]), Vector3(q[0] + q[2], 0, q[1] + q[3]), Vector3(q[0], 0, q[1] + q[3])], Vector3.UP, Rect2(.05, .05, .5, .16), Vector2i(12, 12))
 	poe(m, "chao")
-func cabana() -> void:                                           # 4,1 m por 3,4 m; parede de 2,3 m
-	var E := Color(.52, .5, .5); var m := Malha.new(); m.quadra([Vector3(-2.05, 2.34, 0), Vector3(2.05, 2.34, 0), Vector3(2.05, 0, 0), Vector3(-2.05, 0, 0)], Vector3(0, .35, 1).normalized(), Rect2(0, 0, 1, 1), Vector2i(6, 4), Color(.8, .78, .78)); poe(m, "parede")
-	m = Malha.new()
-	for x: int in [-1, 1]:
-		var X := 2.05 * x; m.quadra([Vector3(X, 2.34, -3.4), Vector3(X, 2.34, 0), Vector3(X, 0, 0), Vector3(X, 0, -3.4)], Vector3(x, .2, .0).normalized(), Rect2(0, 0, 2, 1), Vector2i(5, 4), Color(1.1, 1.05, 1.05), Color(1.3, 1.25, 1.25))
-		for k in 4: var a := k / 4.0; var b := (k + 1) / 4.0; m.quadra([Vector3(X, 2.34 + 1.32 * b, -1.7 - 1.7 * (1 - b)), Vector3(X, 2.34 + 1.32 * b, -1.7 + 1.7 * (1 - b)), Vector3(X, 2.34 + 1.32 * a, -1.7 + 1.7 * (1 - a)), Vector3(X, 2.34 + 1.32 * a, -1.7 - 1.7 * (1 - a))], Vector3(x, .1, 0), Rect2(a * .5, a * .5, 1 - a, .12))
-	m.quadra([Vector3(2.05, 2.34, -3.4), Vector3(-2.05, 2.34, -3.4), Vector3(-2.05, 0, -3.4), Vector3(2.05, 0, -3.4)], Vector3.FORWARD, Rect2(0, 0, 3, 1), Vector2i(5, 3)); poe(m, "lateral")
-	m = Malha.new(); var A := 3.72; var B := 2.13; var fr := .34; var W := 2.42                                      # telhado com beiral
-	m.quadra([Vector3(-W, A, -1.7), Vector3(W, A, -1.7), Vector3(W, B, fr), Vector3(-W, B, fr)], Vector3(0, .79, .61), Rect2(0, 0, 1, 1), Vector2i(8, 4)); m.quadra([Vector3(W, A, -1.7), Vector3(-W, A, -1.7), Vector3(-W, B, -3.74), Vector3(W, B, -3.74)], Vector3(0, .79, -.61), Rect2(0, 0, 1, 1), Vector2i(8, 4))
-	m.quadra([Vector3(-W, A - .10, -1.7), Vector3(W, A - .10, -1.7), Vector3(W, B - .10, fr), Vector3(-W, B - .10, fr)], Vector3.DOWN, Rect2(0, 0, 1, 1), Vector2i(4, 2), Color(.4, .4, .42), Color(.4, .4, .42)); poe(m, "telha")
-	m = Malha.new()
-	for x: float in [-W, W]: for z in [fr, -3.74]: m.barra(Vector3(x, B - .06, z), Vector3(x, A - .04, -1.7), .07, Rect2(0, 0, 1, 1))
-	m.barra(Vector3(-W, B - .06, fr), Vector3(W, B - .06, fr), .06, Rect2(0, 0, 2, 1)); m.barra(Vector3(-W, A, -1.7), Vector3(W, A, -1.7), .07, Rect2(0, 0, 2, 1))
-	for x: float in [-2.05, 2.05]: m.barra(Vector3(x, 0, .02), Vector3(x, 2.2, .02), .075, Rect2(0, 0, 1, 1))
-	for x: float in [.42, 1.36]: m.barra(Vector3(x, 0, .05), Vector3(x, 2.02, .05), .06)
-	m.barra(Vector3(.26, 2.08, .07), Vector3(1.58, 2.10, .07), .09); m.caixa(Vector3(.3, 0, .02), Vector3(1.5, .12, .55), Rect2(0, 0, 1, 1), E)
-	for q in [[-1.62, 1.68, -.38, 1.80], [-1.66, 1.10, -.42, 1.02], [-1.50, 1.42, -.55, 1.33]]: m.barra(Vector3(q[0], q[1], .06), Vector3(q[2], q[3], .06), .055)
-	escura(m); poe(m, "viga"); m = Malha.new(); m.caixa(Vector3(.62, 2.6, -1.3), Vector3(1.18, 4.55, -.78), Rect2(0, 0, 1, 1), Color.WHITE, Vector2i(1, 2)); m.caixa(Vector3(.56, 4.5, -1.36), Vector3(1.24, 4.64, -.72), Rect2(0, 0, 1, .15)); poe(m, "pedra")
-	m = Malha.new(); var O := Rect2(.26, .515, .02, .005); var c := Vector3(.92, 2.30, .16)                                    # crânio de veado em cima da porta
-	m.caixa(c - Vector3(.06, .16, .02), c + Vector3(.06, .06, .10), O)
-	for x: int in [-1, 1]:
-		var p := c + Vector3(.05 * x, .06, .04); for q in [[Vector3(.16, .12, .05), .022], [Vector3(.10, .22, .02), .018], [Vector3(-.03, .16, 0), .014]]: var z: Vector3 = p + Vector3(q[0].x * x, q[0].y, q[0].z); m.barra(p, z, q[1], O); m.barra(z, z + Vector3(.02 * x, .13, .08), .012, O); p = z
-	poe(m, "homem"); barreira.append(Rect2(-2.2, -3.6, 4.4, 3.75)); caixas.append(AABB(Vector3(-2.1, 0, -3.5), Vector3(4.2, 3.0, 3.55)))
+func cabana() -> void:
+	add_child(Casa.new())
+	# corpo da casa e a escada encostada do lado
+	barreira.append(Rect2(-7.0, -3.3, 9.4, 3.45)); barreira.append(Rect2(2.4, -1.65, .45, .95))
+	# beiradas da varanda: só se sobe pela escada da frente
+	barreira.append(Rect2(-7.2, 1.36, 4.75, .08)); barreira.append(Rect2(-1.25, 1.36, 3.7, .08))
+	barreira.append(Rect2(-7.18, .15, .08, 1.25)); barreira.append(Rect2(2.4, .15, .08, 1.25))
+	caixas.append(AABB(Vector3(-6.9, 0, -3.2), Vector3(9.2, 3.6, 3.3))); caixas.append(AABB(Vector3(-7.1, 0, 0), Vector3(9.5, Casa.PISO, 1.44)))
 func carro() -> void:                                            # frente para a esquerda, como no desenho. Medidas em pontos do desenho, 49 por metro
 	var X := 4.2; var Z := .1; var m := Malha.new(); var E := [[9, 62, 62, 78, .60, .5], [22, 54, 54, 88, .74, .62], [50, 52, 52, 90, .82, .70], [79, 49, 49, 91, .84, .72], [87, 47, 46, 91, .84, .70], [103, 47, 25, 91, .84, .56], [130, 47, 23, 91, .84, .58], [152, 47, 27, 91, .84, .57], [172, 49, 37, 91, .84, .54], [192, 54, 49, 91, .84, .56], [218, 58, 57, 90, .82, .60], [238, 68, 66, 86, .70, .52], [246, 78, 77, 84, .58, .44]]
 	var uv := func(x: float, y: float) -> Vector2: return Vector2(x / 249, y / 105)
@@ -122,7 +109,7 @@ func carro() -> void:                                            # frente para a
 		for k in 10: var a := TAU * k / 10; var b := TAU * (k + 1) / 10; m.quadra([Vector3(cx + cos(a) * R, cy + sin(a) * R, Z + q[3]), Vector3(cx + cos(b) * R, cy + sin(b) * R, Z + q[3]), Vector3(cx + cos(b) * R, cy + sin(b) * R, Z + q[3] + l * gr), Vector3(cx + cos(a) * R, cy + sin(a) * R, Z + q[3] + l * gr)], Vector3(cos(a), sin(a), 0), T.call(172, 84, 175, 88))
 	poe(m, "carro"); mancha(Vector3(X + 2.55, .012, Z), Vector2(5.4, 2.4)); barreira.append(Rect2(X - .15, Z - 1.0, 5.3, 2.0)); caixas.append(AABB(Vector3(X + .1, 0, Z - .84), Vector3(4.9, 1.1, 1.68))); caixas.append(AABB(Vector3(X + 1.9, 1.0, Z - .6), Vector3(1.8, .62, 1.2)))
 func poco() -> void:
-	var C := Vector3(-5.2, 0, .4); var m := Malha.new()
+	var C := Vector3(-9.0, 0, 1.0); var m := Malha.new()
 	for k in 10:
 		var a := TAU * k / 10; var b := TAU * (k + 1) / 10; var P := func(t, r, y) -> Vector3: return C + Vector3(cos(t) * r, y, sin(t) * r)
 		m.quadra([P.call(a, .72, .62), P.call(b, .72, .62), P.call(b, .78, 0), P.call(a, .78, 0)], Vector3(cos(a), .2, sin(a)).normalized(), Rect2(k * .2, .1, .2, .85), Vector2i.ONE, Color.WHITE, Color(.7, .7, .7)); m.quadra([P.call(a, .72, .62), P.call(b, .72, .62), P.call(b, .52, .62), P.call(a, .52, .62)], Vector3.UP, Rect2(k * .2, .2, .2, .25)); m.quadra([P.call(a, .52, .62), P.call(b, .52, .62), P.call(b, .5, .1), P.call(a, .5, .1)], -Vector3(cos(a), 0, sin(a)), Rect2(k * .2, .1, .2, .85), Vector2i.ONE, Color(.4, .4, .45), Color(.05, .05, .08))
@@ -134,10 +121,11 @@ func poco() -> void:
 	poe(m, "poco_telha"); mancha(C + Vector3(0, .012, 0), Vector2(2.2, 2.0)); redondos.append([C.x, C.z, 1.0]); caixas.append(AABB(C - Vector3(.75, 0, .75), Vector3(1.5, .62, 1.5)))
 func mancha(p: Vector3, t: Vector2) -> MeshInstance3D: var m := Malha.new(); m.quadra([Vector3(-t.x / 2, 0, -t.y / 2), Vector3(t.x / 2, 0, -t.y / 2), Vector3(t.x / 2, 0, t.y / 2), Vector3(-t.x / 2, 0, t.y / 2)], Vector3.UP, Rect2(0, 0, 1, 1), Vector2i(2, 2)); var o := poe(m, "chao", "ps1_sombra"); o.position = p; return o
 func mata() -> void:                                             # pinheiros: placas com o desenho do jogo, viradas para a câmera em cada corte
-	var R := RandomNumberGenerator.new(); R.seed = 11; var tam := [Vector2(136, 263), Vector2(165, 291), Vector2(116, 215), Vector2(144, 319)]; var L := [[Vector3(-3.6, 0, -2.6), "seca", Vector2(217, 211)]]
+	var R := RandomNumberGenerator.new(); R.seed = 11; var tam := [Vector2(136, 263), Vector2(165, 291), Vector2(116, 215), Vector2(144, 319)]; var L := [[Vector3(-8.8, 0, -2.8), "seca", Vector2(217, 211)]]
 	for _n in 900:
 		var p := Vector3(R.randf_range(-34, 40), 0, R.randf_range(-34, 34)); var j := R.randi_range(0, 3)
 		if p.x > -10.5 and p.x < 13.5 and p.z > -5.4 and p.z < 10.5 or absf(p.z - 3.5) < 3.2: continue
+		if p.x > -9.0 and p.x < 5.0 and p.z > -10.0 and p.z < -3.0: continue                    # vista dos fundos
 		if L.any(func(q): return Vector2(q[0].x - p.x, q[0].z - p.z).length() < 1.7): continue
 		if CAMERAS.any(func(c): return Vector2(c[0].x - p.x, c[0].z - p.z).length() < 3.5): continue
 		L.append([p, "pinheiro%d" % (j + 1), tam[j] * R.randf_range(.95, 1.35)])
@@ -146,9 +134,9 @@ func mata() -> void:                                             # pinheiros: pl
 		var t: Vector2 = q[2] / 49.0; var o := MeshInstance3D.new(); var m := Malha.new(); m.quadra([Vector3(-t.x / 2, t.y, 0), Vector3(t.x / 2, t.y, 0), Vector3(t.x / 2, -.04, 0), Vector3(-t.x / 2, -.04, 0)], Vector3(0, .5, .5), Rect2(0, 0, 1, 1), Vector2i(1, 3), Color(1.0, 1.0, 1.0), Color(.86, .88, .9)); o.mesh = m.pronta()
 		if not M.has(q[1]): M[q[1]] = material(tex(q[1]))
 		o.material_override = M[q[1]]; o.position = q[0]; add_child(o); placas.append(o)
-	redondos.append([-3.6, -2.6, .4]); var m := Malha.new()
+	redondos.append([-8.8, -2.8, .4]); var m := Malha.new()
 	for _n in 420:
-		var p := Vector3(R.randf_range(-12, 15), 0, R.randf_range(-7, 10)); if absf(p.z - 3.5 - .5 * sin(p.x * .33 + 1)) < 1.9 or barreira.any(func(b): return b.grow(-.1).has_point(Vector2(p.x, p.z))): continue
+		var p := Vector3(R.randf_range(-12, 15), 0, R.randf_range(-7, 10)); if absf(p.z - 3.5 - .5 * sin(p.x * .33 + 1)) < 1.9 or barreira.any(func(b): return b.size.x > .2 and b.size.y > .2 and b.grow(-.1).has_point(Vector2(p.x, p.z))) or Casa.VARANDA.has_point(Vector2(p.x, p.z)) or Casa.ESCADA.has_point(Vector2(p.x, p.z)): continue
 		var w := R.randf_range(.22, .42); var a := R.randf() * PI
 		for k in 2: var d := Vector3(cos(a + k * PI / 2), 0, sin(a + k * PI / 2)) * w; var y := Vector3(0, w * 1.3, 0); m.quadra([p - d + y, p + d + y, p + d, p - d], Vector3(0, .8, .3), Rect2(.02, .02, .96, .96))
 	poe(m, "mato")
@@ -159,7 +147,7 @@ var chave: Node3D
 func criar_chave() -> void:
 	chave=Node3D.new()
 	add_child(chave)
-	chave.position=Vector3(.9,.19,.86)
+	chave.position=Vector3(-1.85,.12,1.99)
 	var metal:=StandardMaterial3D.new()
 	metal.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
 	metal.albedo_color=Color("ffe199")
@@ -206,7 +194,7 @@ func anda_para(p: Vector2, d: Vector2, r: float) -> Vector2:     # encosta e esc
 		var f := [p.x - q.position.x, q.end.x - p.x, p.y - q.position.y, q.end.y - p.y]; var k: int = f.find(f.min()); if k < 2: p.x = q.position.x if k == 0 else q.end.x
 		else: p.y = q.position.y if k == 2 else q.end.y
 	for c in redondos: var e := p - Vector2(c[0], c[1]); if e.length() < c[2] + r: p = Vector2(c[0], c[1]) + e.normalized() * (c[2] + r)
-	return p.clamp(Vector2(-7.4, -4.6), Vector2(10.0, 6.6))
+	return p.clamp(Vector2(-10.6, -4.6), Vector2(10.0, 6.6))
 # Colisão circular contínua no plano. Passos curtos impedem atravessar
 # outro corpo ao correr ou dar o avanço de um soco; paredes continuam sólidas.
 func anda_corpo(p: Vector2, d: Vector2, raio: float, proprio = null) -> Vector2:
@@ -236,6 +224,15 @@ func anda_corpo(p: Vector2, d: Vector2, raio: float, proprio = null) -> Vector2:
 		if livre: p = novo
 	return p
 
+# Quem está do outro lado da beirada da varanda vai primeiro até a escada.
+func rumo(p: Vector2, direto: Vector2) -> Vector2:
+	var eu := Casa.altura(p); var ele := Casa.altura(h.p)
+	var cima := eu >= Casa.PISO - .001; var la := ele >= Casa.PISO - .001
+	if cima == la: return direto
+	var meio := Casa.ESCADA.position.x + Casa.ESCADA.size.x / 2
+	var perto := Vector2(meio, 2.35) if la else Vector2(meio, 1.0)
+	if absf(p.x - meio) < .25 and p.y > .9 and p.y < 2.45: perto = Vector2(meio, 1.0) if la else Vector2(meio, 2.45)
+	return perto - p
 func alvo_soco(olha: Vector2, alcance: float) -> Dictionary:
 	var alvo0 := {}; var dist := alcance
 	for z in zumbis:
@@ -297,10 +294,10 @@ func toca(n: String, db := 0.0, pos := Vector3.INF) -> void:
 func voz_zumbi(z: Dictionary, evento: String, db := 0.0) -> void:
 	var g: Gente = z.g
 	var voz := g.jeito % 2
-	var pos := Vector3(z.p.x,1.40,z.p.y)
+	var pos := Vector3(z.p.x,1.40+Casa.altura(z.p),z.p.y)
 	toca("%s%d" % [evento,voz],db,pos)
 func audio_atualiza() -> void:
-	audio_ouvinte.global_position = Vector3(h.p.x,1.45,h.p.y)
+	audio_ouvinte.global_position = Vector3(h.p.x,1.45+Casa.altura(h.p),h.p.y)
 	var frente := -cam.global_basis.z; frente.y = 0
 	if frente.length_squared() > .01: audio_ouvinte.global_basis = Basis.looking_at(frente.normalized(),Vector3.UP)
 	if mudo:
@@ -311,7 +308,7 @@ func respinga(p: Vector3, n: int, d: Vector3) -> void: for k in n: gotas.append(
 
 func mirado() -> void:
 	# A intenção nasce no jogador, independente da transição da lente.
-	var o := Vector3(h.p.x,1.42,h.p.y)
+	var o := Vector3(h.p.x,1.42+Casa.altura(h.p),h.p.y)
 	var d := quadro.linha()
 	var longe := 40.0
 	h.quem = null
@@ -347,7 +344,7 @@ func impacto(para: float, sacode: float, vibra := 0) -> void:
 func fagulha(p: Vector3, v: Vector3, vida: float, tam: float, cor: Color, tipo := 0) -> void: if fagulhas.size() < 90: fagulhas.append([p, v, vida, tam, cor, tipo, vida])      # tipo 0 fumaça e poeira, 1 cápsula
 func poeira(p: Vector3, n: int, f: float) -> void: for k in n: fagulha(p + Vector3(randf_range(-.1, .1), .03, randf_range(-.1, .1)), Vector3(randf_range(-f, f), randf_range(.15, .5) * f, randf_range(-f, f)), randf_range(.25, .5), randf_range(.03, .06), [Color("a98a66"), Color("c4a57c"), Color("8f7355")][k % 3])
 func suja(p: Vector3, t: float) -> void:                         # sangue que fica no chão
-	var m := Malha.new(); var c := Vector3(p.x, .013 + randf() * .004, p.z); var g := randf() * TAU; var R := []
+	var m := Malha.new(); var c := Vector3(p.x, Casa.altura(Vector2(p.x, p.z)) + .013 + randf() * .004, p.z); var g := randf() * TAU; var R := []
 	for k in 9: var a := g + TAU * k / 9; R.append(c + Vector3(cos(a), 0, sin(a)) * t * randf_range(.45, 1.0))
 	for k in 9: m.quadra([c, c, R[k], R[(k + 1) % 9]], Vector3.UP, Rect2(0, 0, 1, 1))
 	var o := MeshInstance3D.new(); o.mesh = m.pronta(); o.material_override = tinta_sangue; add_child(o); nodoas.append(o); if nodoas.size() > 36: nodoas.pop_front().queue_free()
@@ -439,7 +436,7 @@ func _physics_process(dt: float) -> void:
 	tempo += dt; brilho -= dt; rastro -= dt; h.acertou = maxf(0, h.get("acertou", 0.0) - dt); var F := homem; h.espera -= dt; h.dor -= dt; h.coice = maxf(0, h.coice - dt / .15); h.mira = 1.0 if h.mirar else 0.0
 	if h.morto > 0:
 		if not F.morto: F.morre(Vector3(h.empurra.x, 0, h.empurra.y).normalized(), 1.6); impacto(.12, .5, 120)
-		h.morto += dt; F.aplica(dt); if F.caiu and not h.get("tombou", false): h.tombou = true; toca("corpo", 2); toca("morte_heroi",-3); poeira(Vector3(h.p.x, 0, h.p.y), 10, 1.0); impacto(0, .25)
+		h.morto += dt; F.aplica(dt); if F.caiu and not h.get("tombou", false): h.tombou = true; toca("corpo", 2); toca("morte_heroi",-3); poeira(Vector3(h.p.x, Casa.altura(h.p), h.p.y), 10, 1.0); impacto(0, .25)
 		if h.morto > 2.2 and h.morto - dt <= 2.2: morreu.emit(h.mortos)
 	else:
 		var dir := direcao.limit_length(1)
@@ -454,7 +451,7 @@ func _physics_process(dt: float) -> void:
 		if andando: h.fase += fez / F.passada("corre" if h.corre else "devagar" if h.mira > 0 else "anda") * (-1.0 if h.v.dot(olha) < -.2 and h.mira > 0 else 1.0)
 		if andando and floori(h.fase * 2) != pisou:
 			toca("passo%d" % (randi() % 3), -2 if h.corre else -9); F.assenta(.42 if h.corre else .14)
-			if h.corre: poeira(Vector3(h.p.x, 0, h.p.y) - Vector3(olha.x, 0, olha.y) * .25, 4, .55); treme = maxf(treme, .16)
+			if h.corre: poeira(Vector3(h.p.x, Casa.altura(h.p), h.p.y) - Vector3(olha.x, 0, olha.y) * .25, 4, .55); treme = maxf(treme, .16)
 		if h.corre: F.corre(h.fase)
 		elif andando and h.mira > 0: var l: Vector2 = h.v if h.v.dot(olha) >= -.2 else -h.v; F.ronda(h.fase, clampf(angle_difference(h.giro, atan2(l.x, l.y)), -1.2, 1.2))
 		elif andando: F.anda(h.fase)
@@ -463,7 +460,7 @@ func _physics_process(dt: float) -> void:
 		else: F.parado(tempo); h.fase = .25
 		h.sobe = clampf(h.sobe + (dt / .24 if (h.mira > 0 or h.rec > 0) and h.soco <= 0 else -dt / .30), 0, 1); if h.get("pede", false) and h.sobe >= .85: atira()
 		if h.sobe > .01 and h.soco <= 0:
-			var p := Vector3(h.p.x, 0, h.p.y); var baixo := p + Vector3(olha.x * .5, .1, olha.y * .5); var a: Vector3 = h.alvo3 if para.length() > .5 else p + Vector3(olha.x * 2, 1.2, olha.y * 2); if h.mira <= 0: a = p + Vector3(olha.x * 2, 1.0, olha.y * 2)
+			var p := Vector3(h.p.x, Casa.altura(h.p), h.p.y); var baixo := p + Vector3(olha.x * .5, .1, olha.y * .5); var a: Vector3 = h.alvo3 if para.length() > .5 else p + Vector3(olha.x * 2, 1.2, olha.y * 2); if h.mira <= 0: a = p + Vector3(olha.x * 2, 1.0, olha.y * 2)
 			h.a = a if h.sobe < .1 or (h.a as Vector3).distance_to(a) > 9 else (h.a as Vector3).lerp(a, 1 - exp(-24 * dt)); F.aponta(baixo.lerp(h.a, smoothstep(0, 1, h.sobe)), 1 - h.rec / RECARGA if h.rec > 0 else 0.0, h.sobe)      # a mão persegue a mira, não gruda nela
 		if h.soco > 0:
 			var chute_frontal: bool=h.chutando
@@ -508,7 +505,7 @@ func _physics_process(dt: float) -> void:
 		if h.rec <= 0 and h.rec + dt > 0 and h.tiros < PENTE and h.get("rr", false): h.tiros = PENTE
 		h.rr = h.rec > 0
 		h.fuma = maxf(0, h.get("fuma", 0.0) - dt); if h.fuma > 0 and h.sobe > .5 and randf() < dt * 26: fagulha(F.boca(), Vector3(randf_range(-.06, .06), randf_range(.25, .4), 0), randf_range(.4, .7), (.008 + .007 * h.fuma), Color("b9beb4"))      # o cano fica soltando fumaça
-		F.position = Vector3(h.p.x, 0, h.p.y); F.rotation.y = h.giro
+		F.position = Vector3(h.p.x, Casa.altura(h.p), h.p.y); F.rotation.y = h.giro
 		h.reacao=maxf(0,h.get("reacao",0.0)-dt)
 		if h.reacao>0 and h.soco<=0:
 			var peso := sin(h.reacao/.28*PI)
@@ -516,22 +513,22 @@ func _physics_process(dt: float) -> void:
 			F.soma(Gente.PEITO,6*peso,12*h.lado_dor*peso)
 			F.soma(Gente.CABECA,-9*peso)
 		F.aplica(dt); camera(dt_camera)
-	F.position = Vector3(h.p.x, 0, h.p.y); F.rotation.y = h.giro; h.sombra.position = Vector3(h.p.x, .014, h.p.y); F.mat.set_shader_parameter("apaga", .25 if h.dor > .75 else 0.0)
+	F.position = Vector3(h.p.x, Casa.altura(h.p), h.p.y); F.rotation.y = h.giro; h.sombra.position = Vector3(h.p.x, Casa.altura(h.p) + .014, h.p.y); F.mat.set_shader_parameter("apaga", .25 if h.dor > .75 else 0.0)
 	for z in zumbis.duplicate(): zumbi(z, dt)
 	if comecou and h.morto <= 0: onda -= dt; if onda < 0 and zumbis.filter(func(z): return z.vida > 0).size() < 4: onda = 6.0; nasce([Vector2(-7.3, 3.4), Vector2(9.9, 2.6), Vector2(-3, 6.5), Vector2(3.0, -4.4)].filter(func(p): return p.distance_to(h.p) > 5).pick_random())
-	for k in range(gotas.size() - 1, -1, -1): var g: Array = gotas[k]; g[1].y -= 9.8 * dt; g[0] += g[1] * dt; g[2] -= dt; if g[0].y < .02: g[0].y = .02; g[1] = Vector3.ZERO
+	for k in range(gotas.size() - 1, -1, -1): var g: Array = gotas[k]; g[1].y -= 9.8 * dt; g[0] += g[1] * dt; g[2] -= dt; var piso := Casa.altura(Vector2(g[0].x, g[0].z)) + .02; if g[0].y < piso: g[0].y = piso; g[1] = Vector3.ZERO
 	gotas = gotas.filter(func(g): return g[2] > 0)
 	for g in fagulhas:
 		g[2] -= dt; g[0] += g[1] * dt
 		if g[5] == 1:                                              # cápsula quica e tilinta
-			g[1].y -= 9.8 * dt; if g[0].y < .02 and g[1].y < -.4: g[1] = Vector3(g[1].x * .5, -g[1].y * .35, g[1].z * .5); toca("capsula", -8)
-			g[0].y = maxf(g[0].y, .02)
+			var piso := Casa.altura(Vector2(g[0].x, g[0].z)) + .02; g[1].y -= 9.8 * dt; if g[0].y < piso and g[1].y < -.4: g[1] = Vector3(g[1].x * .5, -g[1].y * .35, g[1].z * .5); toca("capsula", -8)
+			g[0].y = maxf(g[0].y, piso)
 		else: g[1] *= exp(-3.5 * dt)
 	fagulhas = fagulhas.filter(func(g): return g[2] > 0); audio_atualiza(); riscos()
 func zumbi(z: Dictionary, dt: float) -> void:
-	var g: Gente = z.g; g.position = Vector3(z.p.x, 0, z.p.y); g.rotation.y = z.giro; z.sombra.position = Vector3(z.p.x, .013, z.p.y)
+	var g: Gente = z.g; g.position = Vector3(z.p.x, Casa.altura(z.p), z.p.y); g.rotation.y = z.giro; z.sombra.position = Vector3(z.p.x, Casa.altura(z.p) + .013, z.p.y)
 	if z.cai > 0:
-		var antes: float = z.cai; z.cai += dt; g.aplica(dt); var pe: Vector3 = g.global_transform * g.raiz; z.sombra.position = Vector3(pe.x, .013, pe.z)
+		var antes: float = z.cai; z.cai += dt; g.aplica(dt); var pe: Vector3 = g.global_transform * g.raiz; z.sombra.position = Vector3(pe.x, Casa.altura(Vector2(pe.x, pe.z)) + .013, pe.z)
 		if g.caiu and not z.get("tombou", false): z.tombou = true; toca("corpo", 0,pe); poeira(Vector3(pe.x, 0, pe.z), 9, .9); treme = maxf(treme, .22)
 		if antes < 1.4 and z.cai >= 1.4: var c: Vector3 = g.global_transform * g.gpos[Gente.PEITO]; suja(c, .42)
 		if z.cai > 14: g.queue_free(); z.sombra.queue_free(); zumbis.erase(z)
@@ -559,8 +556,8 @@ func zumbi(z: Dictionary, dt: float) -> void:
 		var giro_alvo := atan2(dir.x,dir.y)
 		if u<.29: z.giro=rotate_toward(z.giro,giro_alvo,dt*5.0)
 		if z.bote<=0: z.pausa=.38
-		g.rotation.y=z.giro; g.position=Vector3(z.p.x,0,z.p.y)
-		g.morde(u,tempo,Vector3(h.p.x,1.43,h.p.y))
+		g.rotation.y=z.giro; g.position=Vector3(z.p.x,Casa.altura(z.p),z.p.y)
+		g.morde(u,tempo,Vector3(h.p.x,1.43+Casa.altura(h.p),h.p.y))
 		# O dano acontece uma única vez, no contato da mordida.
 		if antes>MORDIDA*.51 and z.bote<=MORDIDA*.51 and dist<=.96 and absf(angle_difference(z.giro,giro_alvo))<.45 and h.morto<=0 and h.dor<=0:
 			h.vida-=1; h.dor=1.05; h.empurra=dir*2.35
@@ -568,10 +565,10 @@ func zumbi(z: Dictionary, dt: float) -> void:
 			h.pede=false
 			h.reacao=.28
 			h.lado_dor=dir.dot(Vector2(cos(h.giro),-sin(h.giro)))
-			toca("dor"); toca("mordida",-2,Vector3(h.p.x,1.43,h.p.y)); impacto(.065,.21,35)
+			toca("dor"); toca("mordida",-2,Vector3(h.p.x,1.43+Casa.altura(h.p),h.p.y)); impacto(.065,.21,35)
 			homem.tranco(Gente.PEITO,Vector3(dir.x,0,dir.y),3.5)
 			homem.tranco(Gente.CABECA,Vector3(dir.x,0,dir.y),2.8)
-			respinga(Vector3(h.p.x-dir.x*.18,1.48,h.p.y-dir.y*.18),5,Vector3(dir.x,.2,dir.y))
+			respinga(Vector3(h.p.x-dir.x*.18,1.48+Casa.altura(h.p),h.p.y-dir.y*.18),5,Vector3(dir.x,.2,dir.y))
 			if h.vida<=0: h.morto=.001
 	elif not comecou or h.morto>0: pass
 	elif e.length()<.98 and z.pausa<=0 and h.dor<=0 and absf(angle_difference(z.giro,atan2(e.x,e.y)))<.5 and (z.braco_ferido<=0 or e.length()<.82):
@@ -581,6 +578,7 @@ func zumbi(z: Dictionary, dt: float) -> void:
 	else:
 		var d := e.normalized(); for o in zumbis: if o != z and o.vida > 0 and o.p.distance_to(z.p) < 1.1: d += (z.p - o.p).normalized() * (1.1 - o.p.distance_to(z.p)) * 3.5
 		var cadencia := 1.0 + .13 * sin(z.fase * TAU + g.lado_manca * 1.2) + .05 * cos(z.fase * TAU * 2.0)
+		d = rumo(z.p, d)
 		var pressa: float = z.vel * g.ritmo() * cadencia * (.80 if g.variante_zumbi==4 else 1.0) * (.45 if z.manca > 0 else 1.0); quer = d.normalized() * pressa
 	z.v = z.v.lerp(quer, 1 - exp(-(4.0 if quer != Vector2.ZERO else 7.0) * dt)) if z.dor <= 0 and z.bote <= 0 else z.v * exp(-8 * dt)      # pega e perde embalo como corpo pesado
 	if quer != Vector2.ZERO or z.v.length() > .02:
@@ -590,7 +588,7 @@ func zumbi(z: Dictionary, dt: float) -> void:
 		if floori(z.fase*2.0) != passo_anterior and e.length() < 10.0:
 			toca("passo%d" % (randi()%3),-14,Vector3(z.p.x,.07,z.p.y))
 	if e.length() > .1 and z.bote<=0: z.giro = lerp_angle(z.giro, atan2(e.x, e.y), 1 - exp(-3.5 * dt))
-	g.position = Vector3(z.p.x, 0, z.p.y); g.rotation.y = z.giro; z.sombra.position = Vector3(z.p.x, .013, z.p.y)
+	g.position = Vector3(z.p.x, Casa.altura(z.p), z.p.y); g.rotation.y = z.giro; z.sombra.position = Vector3(z.p.x, Casa.altura(z.p) + .013, z.p.y)
 	g.aplica(dt)
 func e_longe(p: Vector3) -> float: return cam.global_position.distance_to(p) * .8
 func riscos() -> void:                                           # laser, clarão e sangue

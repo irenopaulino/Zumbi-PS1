@@ -87,7 +87,7 @@ func testar() -> void:
 		m.tamanho(Vector2(tamanho))
 			# Percurso pelos quatro enquadramentos originais e volta à fachada.
 		m.h.mirar=false
-		for passo in [[Vector2(0,3),0],[Vector2(2.9,3),0],[Vector2(4,3),1],[Vector2(1,1),2],[Vector2(-4,0),3],[Vector2(-4,3),0]]:
+		for passo in [[Vector2(0,3),0],[Vector2(2.9,3),0],[Vector2(4,3),1],[Vector2(1,1),2],[Vector2(-8.5,0),3],[Vector2(-4,3),0]]:
 			m.h.p=passo[0]
 			m.camera(dt)
 			var ref: Array=Mundo.CAMERAS[passo[1]]
