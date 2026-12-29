@@ -193,9 +193,18 @@ func comandos() -> Array:
 	if mundo.h.tiros<Mundo.PENTE or mundo.h.rec>0: lista.append("recarrega")
 	return lista
 func acao_em(p: Vector2) -> String:
+	# Primeiro respeita a área visual real de cada botão. Isso impede que
+	# a zona ampliada do disparo roube toques feitos na mira logo acima.
+	for nome in ["mirar", "atira", "acao"]:
+		if area(nome).has_point(p):
+			return nome
+	# Fora do desenho, aceita uma margem confortável sem deixar o tiro
+	# capturar o botão menor de mira.
 	var escolhido := ""
-	var melhor := 1.16
-	for nome in comandos():
+	var melhor := 1.0
+	for nome in ["mirar", "acao", "atira"]:
+		if not comandos().has(nome):
+			continue
 		var r := area(nome)
 		var distancia := p.distance_to(r.get_center())/(r.size.x*.5)
 		if distancia<melhor:
