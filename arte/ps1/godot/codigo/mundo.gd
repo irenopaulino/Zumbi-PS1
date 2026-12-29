@@ -363,7 +363,7 @@ func atira() -> void:
 	for k in 4: fagulha(b + d * .06 * k, d * (1.1 - k * .2) + Vector3(0, .25 + .1 * k, 0), randf_range(.14, .32), .012 + .006 * k, Color("b9beb4") if k % 2 else Color("98a19a"))
 	if h.quem:
 		reacao_tiro(h.quem,h.parte)
-		fere(h.quem, h.quem.vida if h.parte == Gente.CABECA else 1.0 if h.parte == Gente.PEITO or h.parte == Gente.PELVE else .7, h.alvo3, 1.3, h.parte); toca("cabeca" if h.parte == Gente.CABECA else "acerta", 0,h.alvo3)
+		fere(h.quem, h.quem.vida if h.parte == Gente.CABECA else 2.0 if h.parte == Gente.PEITO or h.parte == Gente.PELVE else .7, h.alvo3, 1.3, h.parte); toca("cabeca" if h.parte == Gente.CABECA else "acerta", 0,h.alvo3)
 	else:                                                        # bala na madeira, na lata ou na terra levanta lasca
 		for k in 6: fagulha(h.alvo3 - d * .04, -d * randf_range(.4, 1.6) + Vector3(randf_range(-.8, .8), randf_range(.3, 1.6), randf_range(-.8, .8)), randf_range(.2, .45), randf_range(.018, .04), [Color("a98a66"), Color("6e5236"), Color("c4a57c")][k % 3])
 	if h.tiros <= 0: recarrega()
