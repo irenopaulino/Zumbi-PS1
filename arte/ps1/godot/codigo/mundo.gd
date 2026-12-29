@@ -17,6 +17,7 @@ const MORDIDA := .95
 const DIST_MORDIDA := .84                                                 # segundos de um golpe
 static var materiais_cenario := []
 static var lista: Array = []; static var tela := Vector2(426, 240)
+var atual := -1
 var cam := Camera3D.new(); var quadro := preload("res://codigo/camera_ancorada.gd").new(); var tempo := 0.0; var barreira: Array = []; var redondos: Array = []; var caixas: Array = []; var laser := MeshInstance3D.new(); var risco := ImmediateMesh.new(); var placas: Array = []; var brilho := 0.0
 var homem: Gente; var h := {}; var zumbis: Array = []; var gotas: Array = []; var direcao := Vector2.ZERO; var correr := false; var comecou := false; var mudo := false; var alvo := Vector2(260, 130); var fim_tiro := Vector3.ZERO; var ponto_laser := Vector3.ZERO; var sons := {}; var vez := 0; var onda := 0.0; var toque := false
 # Mixagem: som do jogador em primeiro plano; fontes inimigas localizadas
@@ -36,7 +37,7 @@ static func tex(n: String) -> Texture2D: return load("res://arte/%s.png" % n)
 func poe(m: Malha, t: String, sh := "ps1") -> MeshInstance3D: var o := MeshInstance3D.new(); o.mesh = m.pronta(); o.material_override = material(tex(t), sh); add_child(o); return o
 func escura(m: Malha) -> void: for k in m.c.size(): m.c[k] *= Color(.7, .68, .68)                 # madeira velha, no tom da cabana 2D
 func abre() -> void:                                             # tela em pé: abre para os lados, senão o homem some
-	var em_pe := razao < 1.4; cam.keep_aspect = Camera3D.KEEP_WIDTH if em_pe else Camera3D.KEEP_HEIGHT; var a: float = quadro.abertura; cam.fov = rad_to_deg(2 * atan(tan(deg_to_rad(a) / 2) * 1.4)) if em_pe else a
+	var em_pe := razao < 1.4; cam.keep_aspect = Camera3D.KEEP_WIDTH if em_pe else Camera3D.KEEP_HEIGHT; var a: float = CAMERAS[maxi(0, atual)][2]; cam.fov = rad_to_deg(2 * atan(tan(deg_to_rad(a) / 2) * 1.4)) if em_pe else a
 var razao := 1.78
 func tamanho(t: Vector2) -> void:
 	tela = t; razao = t.x / t.y; abre(); for m in lista: m.set_shader_parameter("grade", t)
@@ -195,7 +196,7 @@ func nova() -> void:
 	for z in zumbis: z.g.queue_free(); z.sombra.queue_free()
 	zumbis = []; gotas = []; fagulhas = []; for n in nodoas: n.queue_free()
 	nodoas = []; homem = Gente.new(); add_child(homem); homem.monta(tex("homem")); h = {p = Vector2(.2, 3.2), v = Vector2.ZERO, giro = 0.0, fase = .25, vida = 4, tiros = PENTE, rec = 0.0, mira = 0.0, mirar = false, sobe = 0.0, espera = 0.0, coice = 0.0, soco = 0.0, chutando = false, golpe = 0, bateu = false, dor = 0.0, morto = 0.0, empurra = Vector2.ZERO, corre = false, sombra = mancha(Vector3.ZERO, Vector2(.95, .7)), alvo3 = Vector3(3, 1, 3), a = Vector3(3, 1, 3), quem = null, mortos = 0}
-	quadro = preload("res://codigo/camera_ancorada.gd").new(); camera(0.0); for p in [Vector2(-6.8, 3.4), Vector2(9.6, 2.6), Vector2(2.4, -4.4)]: nasce(p)
+	quadro = preload("res://codigo/camera_ancorada.gd").new(); atual=-1; camera(0.0); for p in [Vector2(-6.8, 3.4), Vector2(9.6, 2.6), Vector2(2.4, -4.4)]: nasce(p)
 var nascidos := 0
 func nasce(p: Vector2) -> void: var g := Gente.new(); add_child(g); var tipo := "podre" if FileAccess.file_exists("res://gente/podre.json") and (nascidos % 2 == 0) else "zumbi"; nascidos += 1; g.monta(tex(tipo), .88, false, tipo, [0,4,1,2][(nascidos - 1) % 4]); zumbis.append({g = g, p = p, giro = 0.0, fase = randf(), vida = 4.0, dor = 0.0, bote = 0.0, cai = 0.0, geme = randf_range(1, 5), vel = randf_range(.9, 1.15), manca = 0.0, v = Vector2.ZERO, empurra = Vector2.ZERO, sombra = mancha(Vector3.ZERO, Vector2(.95, .7))})
 func anda_para(p: Vector2, d: Vector2, r: float) -> Vector2:     # encosta e escorrega
@@ -242,11 +243,21 @@ func alvo_soco(olha: Vector2, alcance: float) -> Dictionary:
 		if z.vida <= 0 or e.length() >= dist or e.normalized().dot(olha) <= .43: continue
 		alvo0 = z; dist = e.length()
 	return alvo0
+func camera_original() -> void:                                           # corte seco quando ele sai da área da câmera
+	if atual >= 0 and (CAMERAS[atual][3] as Rect2).grow(.45).has_point(h.p): return
+	var n := maxi(0, atual)
+	for k in CAMERAS.size(): if CAMERAS[k][3].has_point(h.p): n = k; break
+	if n == atual: return
+	atual = n; var c: Array = CAMERAS[n]; cam.position = c[0]; cam.look_at(c[1]); abre()
+	for o in placas: var d: Vector3 = cam.position - o.position; o.rotation.y = atan2(d.x, d.z)
 func camera(dt: float) -> void:
-	quadro.atualizar(cam,h,dt)
-	abre()
-	for o in placas:
-		o.rotation.y = quadro.yaw
+	var anterior := atual
+	camera_original()
+	if atual != anterior:
+		if anterior >= 0: quadro.restante=.30
+		quadro.setor=atual
+		quadro.yaw=atan2(cam.basis.z.x,cam.basis.z.z)
+	quadro.atualizar(h,dt)
 	if h.mirar:
 		mirado()
 		# A marca fica sobre o próprio feixe se o impacto sair do quadro.

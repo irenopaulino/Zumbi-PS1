@@ -85,24 +85,16 @@ func testar() -> void:
 	for tamanho in [Vector2i(422,195),Vector2i(426,240),Vector2i(195,422)]:
 		m.get_viewport().size=tamanho
 		m.tamanho(Vector2(tamanho))
-		var fora := 0
-		var n := 0
+			# Percurso pelos quatro enquadramentos originais e volta à fachada.
 		m.h.mirar=false
-		for x in range(-7,11):
-			for z in [-4.6,-4,-3,-2,-1,0,1,2,3,4,5,6,6.6]:
-				var p:=Vector2(x,z)
-				if m.anda_para(p,Vector2.ZERO,Mundo.RAIO_HOMEM).distance_to(p)>.01: continue
-				m.h.p=p
-				for i in 8: q.atualizar(m.cam,m.h,.1)
-				m.abre()
-				n+=1
-				for y in [0,1.8]:
-					var pixel:=m.cam.unproject_position(Vector3(x,y,z))
-					if not Rect2(Vector2.ZERO,Mundo.tela).has_point(pixel):
-						fora+=1
-						if fora<6: print(p," ",q.setor," ",pixel)
-		print("amostras ",n," fora ",fora)
-		verificar(fora==0,"pés e cabeça no quadro")
+		for passo in [[Vector2(0,3),0],[Vector2(2.9,3),0],[Vector2(4,3),1],[Vector2(1,1),2],[Vector2(-4,0),3],[Vector2(-4,3),0]]:
+			m.h.p=passo[0]
+			m.camera(dt)
+			var ref: Array=Mundo.CAMERAS[passo[1]]
+			var esperado:=Transform3D(Basis.IDENTITY,ref[0]).looking_at(ref[1])
+			var f: float=ref[2]
+			if m.razao<1.4: f=rad_to_deg(2*atan(tan(deg_to_rad(f)/2)*1.4))
+			verificar(m.atual==passo[1] and m.cam.transform.is_equal_approx(esperado) and is_equal_approx(m.cam.fov,f),"câmera original %d em %s"%[passo[1],tamanho])
 	cena.queue_free()
 	await process_frame
 	quit(falhas)
