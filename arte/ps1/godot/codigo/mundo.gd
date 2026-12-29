@@ -66,7 +66,7 @@ func tamanho(t: Vector2) -> void:
 	tela = t; razao = t.x / t.y; abre(); for m in lista: m.set_shader_parameter("grade", t)
 
 func _ready() -> void:
-	lista = []; materiais_cenario = []; cam.near = .08; cam.far = 90; add_child(cam); cam.make_current(); chao(); cabana(); carro(); poco(); mata(); fazenda()
+	lista = []; materiais_cenario = []; cam.near = .08; cam.far = 66; add_child(cam); cam.make_current(); chao(); cabana(); carro(); poco(); mata(); fazenda(); serra = Serra.new(); add_child(serra)
 	var im := Image.create(1, 1, false, Image.FORMAT_RGB8); im.fill(Color("6a2a2a")); tinta_sangue = material(ImageTexture.create_from_image(im)); tinta_sangue.render_priority = 0
 	laser.mesh = risco; var ml := StandardMaterial3D.new(); ml.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; ml.vertex_color_use_as_albedo = true; ml.vertex_color_is_srgb = true; ml.cull_mode = BaseMaterial3D.CULL_DISABLED; laser.material_override = ml; laser.extra_cull_margin = 90; laser.layers = 1; add_child(laser)
 	for n in ["tiro", "seco", "tira", "poe", "acerta", "passo", "golpe", "soco", "cabeca", "capsula", "passo0", "passo1", "passo2", "corpo", "dor", "geme0", "geme1", "geme2"]: sons[n] = load("res://som/%s.wav" % n)
@@ -164,6 +164,7 @@ func mata() -> void:                                             # pinheiros: pl
 	poe(m, "mato")
 
 var laco: Laco
+var serra: Serra
 var faz: Fazenda; var porta_fechada := Rect2(16.85, 1.4, .3, 4.8)
 func fazenda() -> void:
 	faz = Fazenda.new(); add_child(faz)
@@ -335,6 +336,7 @@ func camera_original() -> void:                                           # cort
 func camera(dt: float) -> void:
 	var anterior := atual
 	camera_original()
+	serra.visible = h.p.x < 80.0; serra.segue(cam.position)
 	if atual != anterior:
 		if anterior >= 0: quadro.restante=.30
 		quadro.setor=atual

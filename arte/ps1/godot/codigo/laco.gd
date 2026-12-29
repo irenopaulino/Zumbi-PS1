@@ -44,7 +44,7 @@ func _ready() -> void:
 	for i in 26:
 		var x := MATO.position.x + i * MATO.size.x / 25.0
 		var g := peca(Vector3(.07, R.randf_range(1.2, 2.0), .07), Vector3(x, .7, R.randf_range(MATO.position.y, MATO.end.y)), "casca"); g.rotation.z = R.randf_range(-.6, .6); hastes.append(g)
-	mato = MeshInstance3D.new(); mato.mesh = s.commit(); mato.material_override = Mundo.material(load("res://arte/fazenda/folhagem.png")); mato.material_override.set_shader_parameter("alcance", Vector2(12, 52)); add_child(mato)
+	mato = MeshInstance3D.new(); mato.mesh = s.commit(); mato.material_override = Mundo.material(load("res://arte/fazenda/folhagem.png")); mato.material_override.set_shader_parameter("alcance", Fazenda.NEVOA); add_child(mato)
 
 func avisa(t: String) -> void: m.h.aviso_texto = t; m.h.aviso_item = 2.2
 func nasce(i: int) -> void:

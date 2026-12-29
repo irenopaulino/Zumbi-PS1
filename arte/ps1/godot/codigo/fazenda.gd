@@ -36,16 +36,36 @@ func _ready() -> void:
 	monta(); fecha(self)
 	for lado in [-1.0, 1.0]: folha(lado)
 
-# transforma o que foi desenhado em malhas, uma por textura
+# transforma o que foi desenhado em malhas, uma por textura. O cenário vai partido em blocos:
+# o que sai do quadro ou fica atrás da neblina não é desenhado.
+const BLOCO := 16.0
+const NEVOA := Vector2(9, 40)
+const SOME := 52.0                       # distância do centro do bloco a partir da qual ele some (já dentro da neblina)
 func fecha(pai: Node3D) -> void:
 	for t in sts:
-		var o := MeshInstance3D.new(); o.mesh = sts[t].commit()
 		var textura: Texture2D
 		if t == "vidro":
 			var im := Image.create(1, 1, false, Image.FORMAT_RGB8); im.fill(Color("121315")); textura = ImageTexture.create_from_image(im)
 		else: textura = load(cam_de(t))
-		var mat := Mundo.material(textura); mat.set_shader_parameter("torta", .1); mat.set_shader_parameter("alcance", Vector2(12, 52)); o.material_override = mat; pai.add_child(o)
+		var mat := Mundo.material(textura); mat.set_shader_parameter("torta", .1); mat.set_shader_parameter("alcance", NEVOA)
+		var malha: ArrayMesh = sts[t].commit()
+		for parte in (parte_em_blocos(malha) if pai == self else [malha]):
+			var o := MeshInstance3D.new(); o.mesh = parte; o.material_override = mat
+			if pai == self: o.visibility_range_end = SOME
+			pai.add_child(o)
 	sts = {}
+func parte_em_blocos(m: ArrayMesh) -> Array:
+	var a := m.surface_get_arrays(0); var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var n: PackedVector3Array = a[Mesh.ARRAY_NORMAL]; var uv: PackedVector2Array = a[Mesh.ARRAY_TEX_UV]; var cor: PackedColorArray = a[Mesh.ARRAY_COLOR]
+	var blocos := {}
+	for i in range(0, v.size(), 3):
+		var c := (v[i] + v[i + 1] + v[i + 2]) / 3.0
+		var k := Vector2i(floori(c.x / BLOCO), floori(c.z / BLOCO))
+		if not blocos.has(k): blocos[k] = SurfaceTool.new(); blocos[k].begin(Mesh.PRIMITIVE_TRIANGLES)
+		var s: SurfaceTool = blocos[k]
+		for j in [i, i + 1, i + 2]:
+			s.set_normal(n[j]); s.set_uv(uv[j]); s.set_color(cor[j]); s.add_vertex(v[j])
+	return blocos.values().map(func(s): return s.commit())
 
 # uma folha do portão, presa no pilar do lado dado (-1 ou 1)
 func folha(lado: float) -> void:
