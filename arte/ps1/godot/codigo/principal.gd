@@ -295,8 +295,11 @@ func desenha() -> void:
 		var b := roundf((h.dor - .55) / .35 * 9) * k
 		for r in [Rect2(0, 0, size.x, b), Rect2(0, size.y - b, size.x, b), Rect2(0, 0, b, size.y), Rect2(size.x - b, 0, b, size.y)]: P.draw_rect(r, Color("6a1a1c", .85))
 	if fim < 0 and h.morto <= 0 and h.mirar:
-		var p: Vector2 = mundo.alvo.floor() * k; var a := (2 if h.quem else 4) + roundi(h.coice*4.0)
-		for g in [[Color("17141f"), 1], [Color("fcccc5"), 0]]: for q in [-a - 4, a + 1]: P.draw_rect(Rect2(p + Vector2(q - g[1], -g[1]) * k, Vector2(4 + 2 * g[1], 1 + 2 * g[1]) * k), g[0]); P.draw_rect(Rect2(p + Vector2(-g[1], q - g[1]) * k, Vector2(1 + 2 * g[1], 4 + 2 * g[1]) * k), g[0])
+		if h.sobe>=.85 and h.rec<=0 and h.soco<=0:
+			var ponto_tela := mundo.alvo*k
+			P.draw_circle(ponto_tela,2.6*k,Color("fd1919",.38))
+			P.draw_circle(ponto_tela,1.45*k,Color("ff3030"))
+			P.draw_circle(ponto_tela,.62*k,Color("ffdddd"))
 	if h.get("acertou", 0.0) > 0 and h.mirar:                    # marca de acerto em volta da mira
 		var p: Vector2 = mundo.alvo.floor() * k
 		for a in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:

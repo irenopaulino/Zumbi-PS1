@@ -18,7 +18,7 @@ const DIST_MORDIDA := .84                                                 # segu
 static var materiais_cenario := []
 static var lista: Array = []; static var tela := Vector2(426, 240)
 var cam := Camera3D.new(); var quadro := preload("res://codigo/camera_ancorada.gd").new(); var tempo := 0.0; var barreira: Array = []; var redondos: Array = []; var caixas: Array = []; var laser := MeshInstance3D.new(); var risco := ImmediateMesh.new(); var placas: Array = []; var brilho := 0.0
-var homem: Gente; var h := {}; var zumbis: Array = []; var gotas: Array = []; var direcao := Vector2.ZERO; var correr := false; var comecou := false; var mudo := false; var alvo := Vector2(260, 130); var fim_tiro := Vector3.ZERO; var sons := {}; var vez := 0; var onda := 0.0; var toque := false
+var homem: Gente; var h := {}; var zumbis: Array = []; var gotas: Array = []; var direcao := Vector2.ZERO; var correr := false; var comecou := false; var mudo := false; var alvo := Vector2(260, 130); var fim_tiro := Vector3.ZERO; var ponto_laser := Vector3.ZERO; var sons := {}; var vez := 0; var onda := 0.0; var toque := false
 # Mixagem: som do jogador em primeiro plano; fontes inimigas localizadas
 # em relação ao personagem, com panorâmica na orientação da câmera.
 var audio_espacial: Array[AudioStreamPlayer3D] = []
@@ -195,7 +195,7 @@ func nova() -> void:
 	for z in zumbis: z.g.queue_free(); z.sombra.queue_free()
 	zumbis = []; gotas = []; fagulhas = []; for n in nodoas: n.queue_free()
 	nodoas = []; homem = Gente.new(); add_child(homem); homem.monta(tex("homem")); h = {p = Vector2(.2, 3.2), v = Vector2.ZERO, giro = 0.0, fase = .25, vida = 4, tiros = PENTE, rec = 0.0, mira = 0.0, mirar = false, sobe = 0.0, espera = 0.0, coice = 0.0, soco = 0.0, chutando = false, golpe = 0, bateu = false, dor = 0.0, morto = 0.0, empurra = Vector2.ZERO, corre = false, sombra = mancha(Vector3.ZERO, Vector2(.95, .7)), alvo3 = Vector3(3, 1, 3), a = Vector3(3, 1, 3), quem = null, mortos = 0}
-	quadro = preload("res://codigo/camera_ancorada.gd").new(); quadro.obstaculos = caixas.duplicate(); quadro.obstaculos.append(AABB(Vector3(-6.1,0,-.5),Vector3(1.8,2.35,1.8))); camera(0.0); for p in [Vector2(-6.8, 3.4), Vector2(9.6, 2.6), Vector2(2.4, -4.4)]: nasce(p)
+	quadro = preload("res://codigo/camera_ancorada.gd").new(); camera(0.0); for p in [Vector2(-6.8, 3.4), Vector2(9.6, 2.6), Vector2(2.4, -4.4)]: nasce(p)
 var nascidos := 0
 func nasce(p: Vector2) -> void: var g := Gente.new(); add_child(g); var tipo := "podre" if FileAccess.file_exists("res://gente/podre.json") and (nascidos % 2 == 0) else "zumbi"; nascidos += 1; g.monta(tex(tipo), .88, false, tipo, [0,4,1,2][(nascidos - 1) % 4]); zumbis.append({g = g, p = p, giro = 0.0, fase = randf(), vida = 4.0, dor = 0.0, bote = 0.0, cai = 0.0, geme = randf_range(1, 5), vel = randf_range(.9, 1.15), manca = 0.0, v = Vector2.ZERO, empurra = Vector2.ZERO, sombra = mancha(Vector3.ZERO, Vector2(.95, .7))})
 func anda_para(p: Vector2, d: Vector2, r: float) -> Vector2:     # encosta e escorrega
@@ -249,7 +249,16 @@ func camera(dt: float) -> void:
 		o.rotation.y = quadro.yaw
 	if h.mirar:
 		mirado()
-		alvo = tela*.5 if cam.is_position_behind(h.alvo3) else cam.unproject_position(h.alvo3).clamp(Vector2.ONE*3,tela-Vector2.ONE*3)
+		# A marca fica sobre o próprio feixe se o impacto sair do quadro.
+		var origem := homem.boca()
+		ponto_laser=h.alvo3
+		var visivel := Rect2(Vector2.ZERO,tela).grow(-10)
+		if cam.is_position_behind(ponto_laser) or not visivel.has_point(cam.unproject_position(ponto_laser)):
+			ponto_laser=origem.move_toward(h.alvo3,3.2)
+			for i in 6:
+				if not cam.is_position_behind(ponto_laser) and visivel.has_point(cam.unproject_position(ponto_laser)): break
+				ponto_laser=origem.lerp(ponto_laser,.6)
+		alvo=cam.unproject_position(ponto_laser)
 	var luz := Vector4(h.p.x,h.p.y,sin(h.giro),cos(h.giro))
 	for mat in materiais_cenario:
 		mat.set_shader_parameter("guia",luz)
@@ -334,7 +343,7 @@ func suja(p: Vector3, t: float) -> void:                         # sangue que fi
 var tinta_sangue: ShaderMaterial
 func atira() -> void:
 	if not h.mirar or h.morto > 0 or h.rec > 0 or h.espera > 0 or h.soco > 0: return
-	if h.sobe < .85 or quadro.zoom<.96 or absf(angle_difference(h.giro,quadro.azimute))>.17: h.pede = true; return
+	if h.sobe < .85 or quadro.preparo<.96 or absf(angle_difference(h.giro,quadro.azimute))>.17: h.pede = true; return
 	h.pede = false
 	if h.tiros <= 0: toca("seco"); recarrega(); return
 	h.tiros -= 1; h.espera = .24; h.coice = 1.0; h.fuma = .7; brilho = .05; giro_fogo = randf() * TAU; rastro = .035; claro = 1.0; toca("tiro", 4); mirado(); fim_tiro=h.alvo3; quadro.disparo(); impacto(0, .10, 32)
@@ -343,7 +352,7 @@ func atira() -> void:
 	for k in 4: fagulha(b + d * .06 * k, d * (1.1 - k * .2) + Vector3(0, .25 + .1 * k, 0), randf_range(.14, .32), .012 + .006 * k, Color("b9beb4") if k % 2 else Color("98a19a"))
 	if h.quem:
 		reacao_tiro(h.quem,h.parte)
-		fere(h.quem, 9.0 if h.parte == Gente.CABECA else 1.0 if h.parte == Gente.PEITO or h.parte == Gente.PELVE else .7, h.alvo3, 1.3, h.parte); toca("cabeca" if h.parte == Gente.CABECA else "acerta", 0,h.alvo3)
+		fere(h.quem, h.quem.vida if h.parte == Gente.CABECA else 1.0 if h.parte == Gente.PEITO or h.parte == Gente.PELVE else .7, h.alvo3, 1.3, h.parte); toca("cabeca" if h.parte == Gente.CABECA else "acerta", 0,h.alvo3)
 	else:                                                        # bala na madeira, na lata ou na terra levanta lasca
 		for k in 6: fagulha(h.alvo3 - d * .04, -d * randf_range(.4, 1.6) + Vector3(randf_range(-.8, .8), randf_range(.3, 1.6), randf_range(-.8, .8)), randf_range(.2, .45), randf_range(.018, .04), [Color("a98a66"), Color("6e5236"), Color("c4a57c")][k % 3])
 	if h.tiros <= 0: recarrega()
@@ -570,11 +579,11 @@ func zumbi(z: Dictionary, dt: float) -> void:
 	g.aplica(dt)
 func e_longe(p: Vector3) -> float: return cam.global_position.distance_to(p) * .8
 func riscos() -> void:                                           # laser, clarão e sangue
-	risco.clear_surfaces(); var arma: bool = h.sobe >= .85 and h.rec <= 0 and h.morto <= 0 and h.soco <= 0 and comecou
+	risco.clear_surfaces(); var arma: bool = h.mirar and h.sobe >= .85 and h.rec <= 0 and h.morto <= 0 and h.soco <= 0 and comecou
 	if arma:
-		var b := homem.boca(); var ate: Vector3 = h.alvo3
+		var b := homem.boca(); var ate: Vector3 = ponto_laser
 		if h.quem == null: for c in caixas: var q = c.intersects_segment(b, ate); if q != null and c.size.y > 1.9 and not c.has_point(b): ate = q      # o feixe para na parede da cabana
-		risco.surface_begin(Mesh.PRIMITIVE_LINES); risco.surface_set_color(Color("e0474c")); risco.surface_add_vertex(b); risco.surface_set_color(Color("e0474c")); risco.surface_add_vertex(ate); risco.surface_end()
+		risco.surface_begin(Mesh.PRIMITIVE_LINES); risco.surface_set_color(Color("ff2929")); risco.surface_add_vertex(b); risco.surface_set_color(Color("ff2929")); risco.surface_add_vertex(ate); risco.surface_end()
 	if rastro > 0: risco.surface_begin(Mesh.PRIMITIVE_LINES); for v in [homem.boca(), fim_tiro]: risco.surface_set_color(Color("fff3d0")); risco.surface_add_vertex(v)
 	if rastro > 0: risco.surface_end()
 	if gotas.is_empty() and brilho <= 0 and fagulhas.is_empty(): return

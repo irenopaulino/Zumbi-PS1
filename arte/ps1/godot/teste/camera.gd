@@ -33,9 +33,14 @@ func testar() -> void:
 	m.h.p=Vector2(0,3)
 	m.h.giro=PI
 	m.camera(dt)
+	var plano := m.cam.transform
+	var fov := m.cam.fov
 	m.troca_mira()
-	for i in 18: m.camera(dt)
-	verificar(q.zoom>.999 and m.cam.position.z>4 and m.cam.position.x>.3 and m.h.giro==PI,"ombro sem giro")
+	var estavel := true
+	for i in 18:
+		m.camera(dt)
+		estavel = estavel and m.cam.transform.is_equal_approx(plano) and is_equal_approx(m.cam.fov,fov)
+	verificar(estavel and m.h.giro==PI,"mira sem movimento de câmera ou giro do jogador")
 	m.h.sobe=1.0
 	m.atira()
 	m.atira()
@@ -47,6 +52,23 @@ func testar() -> void:
 	m.troca_mira()
 	for i in 18: m.camera(dt)
 	verificar(m.cam.position.is_equal_approx(fixo),"retorno ao tripé")
+	var inimigo: Dictionary=m.zumbis[0]
+	inimigo.p=Vector2(2,3)
+	inimigo.g.position=Vector3(2,0,3)
+	var cabeca: Vector3=inimigo.g.esq.global_transform*inimigo.g.esq.get_bone_global_pose(Gente.CABECA)*Vector3(0,.10,0)
+	var dir := (cabeca-Vector3(0,1.42,3)).normalized()
+	m.h.giro=atan2(dir.x,dir.z)
+	m.troca_mira()
+	q.inclinacao=asin(dir.y)
+	m.h.espera=0.0
+	for i in 20: m.camera(dt)
+	m.riscos()
+	verificar(m.risco.get_surface_count()>0 and m.h.quem==inimigo and m.h.parte==Gente.CABECA,"laser no crânio")
+	verificar(inimigo.vida==4,"vida cheia")
+	m.atira()
+	verificar(inimigo.vida<=0 and inimigo.cai>0 and m.h.tiros==10,"um disparo letal")
+	m.troca_mira()
+	m.h.giro=PI
 	m.toque=true
 	cena.size=Vector2(844,390)
 	cena.tamanho()
@@ -67,7 +89,7 @@ func testar() -> void:
 		var n := 0
 		m.h.mirar=false
 		for x in range(-7,11):
-			for z in range(-4,7):
+			for z in [-4.6,-4,-3,-2,-1,0,1,2,3,4,5,6,6.6]:
 				var p:=Vector2(x,z)
 				if m.anda_para(p,Vector2.ZERO,Mundo.RAIO_HOMEM).distance_to(p)>.01: continue
 				m.h.p=p
