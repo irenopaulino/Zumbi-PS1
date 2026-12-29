@@ -2,7 +2,7 @@ shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_always, shadows_disabled, fog_disabled;
 // Cenário pronto: a imagem da câmera cobre a tela e a distância guardada de cada ponto
 // esconde quem passa atrás do milho, do trator ou da casa.
-uniform sampler2D tex : source_color, filter_linear, repeat_disable;
+uniform sampler2D tex : source_color, filter_nearest, repeat_disable;
 uniform sampler2D longe : filter_nearest, repeat_disable;   // distância até a câmera: R*256+G, em 1/655 de metro
 uniform float proporcao = 2.4;                              // largura / altura da imagem
 uniform float meia = .365;                                  // tangente de meia abertura vertical

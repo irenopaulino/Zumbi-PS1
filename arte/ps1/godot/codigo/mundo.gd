@@ -271,7 +271,7 @@ func entra_pronto() -> void:
 		m.set_shader_parameter("neblina", NEBLINA); m.set_shader_parameter("alcance", Vector2(10, 62)); m.set_shader_parameter("tom", Vector3.ONE)
 		if m.shader.resource_path.get_file() in ["gente.gdshader", "zumbi.gdshader"]:      # pele e pano lisos, sem quadradinho
 			var n: String = m.shader.resource_path
-			if not lisos.has(n): var sh := Shader.new(); sh.code = m.shader.code.replace("filter_nearest_mipmap", "filter_linear_mipmap"); lisos[n] = sh
+			if not lisos.has(n): var sh := Shader.new(); sh.code = m.shader.code.replace("filter_nearest_mipmap", "filter_nearest"); lisos[n] = sh
 			m.shader = lisos[n]
 	pronto.mostra(atual)
 var nascidos := 0
