@@ -9,7 +9,9 @@ var lugar := []; var q := []; var fixo := []; var sobra := []; var alto := .95; 
 var punho: Basis; var cano: Vector3; var esquerda: Basis
 
 static func abre(n: String) -> Dictionary:
-	if not guardado.has(n): guardado[n] = JSON.parse_string(FileAccess.get_file_as_string("res://gente/%s.json" % n))
+	if not guardado.has(n):
+		var f := FileAccess.open("res://gente/%s.dat" % n, FileAccess.READ)      # já montado por ferramentas/gente/prontos.gd
+		guardado[n] = f.get_var() if f else JSON.parse_string(FileAccess.get_file_as_string("res://gente/%s.json" % n))
 	return guardado[n]
 var mov := "movimento"
 var variante_zumbi := -1
@@ -57,7 +59,12 @@ func monta(tex: Texture2D, _magro := 1.0, com_arma := true, quem := "homem", var
 		var a := v3(t.a); var b := v3(t.p); var o := esq.get_bone_count(); esq.add_bone("pano%d" % o); esq.set_bone_parent(o, int(t.pai)); esq.set_bone_rest(o, Transform3D(Basis.IDENTITY, a - lugar[int(t.pai)])); esq.set_bone_pose_position(o, a - lugar[int(t.pai)]); pano.append({o = o, pai = int(t.pai), a = a - lugar[int(t.pai)], d = b - a, l = (b - a).length(), tipo = int(t.tipo), p = Vector3.INF, v = Vector3.ZERO})
 	if com_arma: ferro = esq.get_bone_count(); esq.add_bone("ferrolho"); esq.set_bone_parent(ferro, MAO_D); esq.set_bone_rest(ferro, Transform3D.IDENTITY)
 	var chave := "malha_%d" % variante_zumbi
-	if not D.has(chave): D[chave] = malha(D, variante_zumbi, com_arma)
+	if not D.has(chave):
+		if D.has("pronta_" + chave):
+			var pronta := ArrayMesh.new()
+			for a: Array in D["pronta_" + chave]: pronta.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+			D[chave] = pronta
+		else: D[chave] = malha(D, variante_zumbi, com_arma)
 	corpo.mesh = D[chave]; mat = Mundo.material(tex, "zumbi" if variante_zumbi >= 0 else "gente"); if variante_zumbi >= 0: mat.set_shader_parameter("variante", variante_zumbi)
 	if variante_zumbi > 0:
 		corpo.set_surface_override_material(0, mat)
@@ -645,6 +652,7 @@ func cede(dt: float) -> void:
 	if t>=bate: caiu=true
 
 ## Leva os ossos para a pose pedida: emenda com o movimento anterior sem parar, soma a física e só então firma a arma.
+var versao := 0; var alvos := PackedVector3Array(); var alvos_v := -1; var alvos_T := Transform3D()      # as pontas de cada parte do corpo, guardadas até ele se mexer
 func aplica(dt: float) -> void:
 	if morto: cede(dt)
 	else:
@@ -666,6 +674,6 @@ func aplica(dt: float) -> void:
 			for o in 11: mola[o] *= exp(-12.0*dt); giro_v[o] *= exp(-12.0*dt)
 		mira = []; for o in 17: q[o] = fixo[o]
 		pose_velha = limpo
-	for o in 17: esq.set_bone_pose_rotation(o, q[o])
+	versao += 1; for o in 17: esq.set_bone_pose_rotation(o, q[o])
 	esq.set_bone_pose_position(PELVE, raiz); soma_ossos(); balanca(dt)
 var pose_velha := []

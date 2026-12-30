@@ -7,15 +7,15 @@ const VARANDA := Rect2(-7.1, 0.0, 9.5, 1.44)
 const ESCADA := Rect2(-2.45, 1.44, 1.2, .66)
 var sts := {}
 
+const CHAO_ALTO := .8                                            # nenhum chão do jogo passa daqui: acima disso o raio nem precisa perguntar
 static func altura(p: Vector2) -> float:
 	if Dentro.dentro(p): return 0.0
 	if Pronto.no_pronto(p): return Pronto.altura(p)
 	if VARANDA.has_point(p): return PISO
 	if p.x >= ESCADA.position.x and p.x <= ESCADA.end.x and p.y >= VARANDA.end.y and p.y <= ESCADA.end.y: return PISO * (ESCADA.end.y - p.y) / ESCADA.size.y
-	for par in [[Fazenda.VARANDA2, Fazenda.ESCADA2, Fazenda.PISO2]]:
-		var v: Rect2 = par[0]; var e: Rect2 = par[1]
-		if v.has_point(p): return par[2]
-		if p.x >= e.position.x and p.x <= e.end.x and p.y >= v.end.y and p.y <= e.end.y: return par[2] * (e.end.y - p.y) / e.size.y
+	if Fazenda.VARANDA2.has_point(p): return Fazenda.PISO2
+	var v := Fazenda.VARANDA2; var e := Fazenda.ESCADA2
+	if p.x >= e.position.x and p.x <= e.end.x and p.y >= v.end.y and p.y <= e.end.y: return Fazenda.PISO2 * (e.end.y - p.y) / e.size.y
 	return 0.0
 
 func _ready() -> void:

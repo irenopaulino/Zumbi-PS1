@@ -4,7 +4,7 @@ extends Control
 var ponto := 3; var fator := 3; var ui := 1.0; var alav := -1; var alav_v := Vector2.ZERO; var fundo_alav := false; var dedo := -1; var dedo_fino := .5; var hora_dedo := 0; var relogio_teste := 0; var fim := -1; var recado := 0.0; var fonte: FontFile = load("res://arte/mortos.ttf")
 func _ready() -> void:
 	fonte.antialiasing = TextServer.FONT_ANTIALIASING_NONE; fonte.hinting = TextServer.HINTING_NONE; fonte.subpixel_positioning = TextServer.SUBPIXEL_POSITIONING_DISABLED
-	mundo.toque = DisplayServer.is_touchscreen_available() and OS.has_feature("mobile") or OS.has_feature("web_android") or OS.has_feature("web_ios"); mundo.morreu.connect(func(n): fim = n); get_viewport().size_changed.connect(tamanho); mundo.dentro.mudou.connect(tamanho); tamanho(); prepara_tela_web(); $Painel.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR; $Painel.draw.connect(desenha)
+	mundo.toque = DisplayServer.is_touchscreen_available() and OS.has_feature("mobile") or OS.has_feature("web_android") or OS.has_feature("web_ios"); mundo.morreu.connect(func(n): fim = n); get_viewport().size_changed.connect(tamanho); mundo.dentro.mudou.connect(tamanho); tamanho(); prepara_tela_web(); $Painel.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR; $Painel.draw.connect(desenha); cruzeta.set_anchors_preset(PRESET_FULL_RECT); cruzeta.mouse_filter = MOUSE_FILTER_IGNORE; add_child(cruzeta); cruzeta.draw.connect(desenha_cruz)
 ## O jogo é só deitado. Em pé ele para, solta os dedos e pede para virar.
 var em_pe := false
 func tamanho() -> void:
@@ -19,7 +19,7 @@ func dentro_da_casa() -> void:                                   # la dentro: qu
 	if filtro_fora == null: filtro_fora = $Tela.material
 	if la:
 		if filtro_dentro == null: filtro_dentro = ShaderMaterial.new(); filtro_dentro.shader = load("res://codigo/video.gdshader")
-		fator = maxi(1, roundi(size.y / 430.0))
+		fator = maxi(1, roundi(size.y / 430.0)) if degrau == 0 else 2
 	$Tela.material = filtro_dentro if la else filtro_fora; $Tela.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR if la else CanvasItem.TEXTURE_FILTER_PARENT_NODE
 func gi() -> float: return maxf(.8, minf(size.x / 440, size.y / 330))
 var botoes_pressionados := {}
@@ -114,8 +114,9 @@ func abre_antigo() -> void:                                      # o mapa antigo
 	carregando = false
 func inicio(nova_fazenda := false) -> void:
 	mundo.dentro.recomeca()
-	if nova_fazenda: mundo.no_pronto = true; tamanho(); mundo.nova()
-	else: mundo.monta_antigo()
+	var pronta := nova_fazenda and mundo.no_pronto and mundo.fresca      # o menu já está com a fazenda montada atrás dele: é só começar
+	mundo.no_pronto = nova_fazenda; if not nova_fazenda: mundo.monta_antigo(); mundo.pronto.mostra(-1)
+	if not pronta: tamanho(); mundo.nova()
 	mundo.comecou = true
 	sincroniza_tela_web()
 func tela_cheia() -> void:
@@ -306,7 +307,20 @@ func _process(dt: float) -> void:
 	if not teste: mundo.direcao = (alav_v if alav >= 0 else Vector2(T.call(KEY_D, KEY_RIGHT) - T.call(KEY_A, KEY_LEFT), T.call(KEY_S, KEY_DOWN) - T.call(KEY_W, KEY_UP))) if mundo.comecou else Vector2.ZERO; mundo.correr = fundo_alav or Input.is_physical_key_pressed(KEY_SHIFT)
 	var seta := Input.MOUSE_MODE_HIDDEN if mundo.comecou and mundo.h.mirar and fim < 0 else Input.MOUSE_MODE_VISIBLE
 	if Input.mouse_mode != seta: Input.mouse_mode = seta
-	recado -= dt; $Painel.queue_redraw()
+	recado -= dt; mede_ritmo(dt)
+	var a := retrato()
+	if a != visto: visto = a; $Painel.queue_redraw()
+	var mexe := cruz_viva()
+	if mexe or mexia: cruzeta.queue_redraw()
+	mexia = mexe
+## Botão, vida e bala só são desenhados de novo quando algo neles muda. A cruz, que não para, tem a folha dela.
+var cruzeta := Control.new(); var visto := []; var mexia := false
+func retrato() -> Array:
+	var h: Dictionary = mundo.h
+	if em_pe or not mundo.comecou: return [em_pe, size, mundo.toque, mundo.mudo, mundo.comecou, carregando]
+	var agora := Time.get_ticks_msec() if (dono_acao != -1 and not consumido) or not mundo.dentro.ver.is_empty() else 0      # o arco de segurar e o quadro aberto andam com o relógio
+	return [size, ui, ponto, mundo.toque, mundo.mudo, fim, recado > 0, agora, h.vida, h.tiros, h.reserva, h.rec, h.get("arma", 0), h.mirar, h.morto > 0, h.chutando and h.soco > 0, h.get("aviso_item", 0.0) > 0, h.get("aviso_texto", ""), mundo.laco.objetivo(), mundo.dentro.escuro(), alav_v, fundo_alav, botoes_pressionados.values(), dono_acao, mundo.toque and mundo.item_perto(), mundo.toque and mundo.perto_de_porta(), mundo.tem_doze()]
+func cruz_viva() -> bool: return mundo.comecou and not em_pe and fim < 0 and mundo.dentro.ver.is_empty() and ((mundo.h.mirar and mundo.h.morto <= 0) or mundo.h.dor > .55)
 func escreve(t: String, y: float, tam: int, cor: String) -> void: var s := 16 * maxi(1, floori(tam * gi() / 16.0)); var w := fonte.get_string_size(t, 0, -1, s).x; $Painel.draw_string(fonte, (size / 2 + Vector2(-w / 2, y * gi() + s * .32)).round(), t, 0, -1, s, Color(cor))
 func texto(t: String, c: Vector2, cor := "d3dcc0") -> void: var s := 16 * maxi(1, roundi(17 * ui / 16.0)); var w := fonte.get_string_size(t, 0, -1, s).x; $Painel.draw_string(fonte, (c + Vector2(-w / 2, s * .32)).round(), t, 0, -1, s, Color(cor))
 func caixa(r: Rect2, cor: String) -> void: $Painel.draw_rect(r, Color("17141f")); $Painel.draw_rect(r.grow(-3 * ui), Color(cor))
@@ -405,10 +419,15 @@ func desenha() -> void:
 
 	if mundo.dentro.escuro() > 0: P.draw_rect(Rect2(Vector2.ZERO, size), Color(0, 0, 0, mundo.dentro.escuro()))
 	if not mundo.dentro.ver.is_empty() and fim < 0: desenha_quadro(); return
-	if h.dor > .55 and fim < 0:                                  # levou mordida: a borda da tela fecha em vermelho
+	if recado > 0: texto("Este aparelho não deixa abrir em tela cheia.", Vector2(size.x / 2, 60 * ui))
+	if fim >= 0: P.draw_rect(Rect2(Vector2.ZERO, size), Color("17141f", .8)); texto("Você morreu", size / 2 - Vector2(0, 46 * ui)); texto("%d zumbi%s" % [fim, " derrubado" if fim == 1 else "s derrubados"], size / 2); texto("Toque para jogar de novo", size / 2 + Vector2(0, 50 * ui), "d3b48a")
+func desenha_cruz() -> void:
+	if not cruz_viva(): return
+	var P := cruzeta; var k := float(ponto); var h: Dictionary = mundo.h
+	if h.dor > .55:                                  # levou mordida: a borda da tela fecha em vermelho
 		var b := roundf((h.dor - .55) / .35 * 9) * k
 		for r in [Rect2(0, 0, size.x, b), Rect2(0, size.y - b, size.x, b), Rect2(0, 0, b, size.y), Rect2(size.x - b, 0, b, size.y)]: P.draw_rect(r, Color("6a1a1c", .85))
-	if fim < 0 and h.morto <= 0 and h.mirar:
+	if h.morto <= 0 and h.mirar:
 		var p: Vector2 = (mundo.alvo * float(fator)).round(); var a := (2 if h.quem else 4) + roundi(h.coice*4.0)
 		var cor := Color("ff5a4c") if h.quem else Color("8b8f8a") if h.barrado else Color("fcccc5")      # vermelha: vai acertar. cinza: tem parede no meio
 		for g in [[Color("17141f"), 1], [cor, 0]]: for q in [-a - 4, a + 1]: P.draw_rect(Rect2(p + Vector2(q - g[1], -g[1]) * k, Vector2(4 + 2 * g[1], 1 + 2 * g[1]) * k), g[0]); P.draw_rect(Rect2(p + Vector2(-g[1], q - g[1]) * k, Vector2(1 + 2 * g[1], 4 + 2 * g[1]) * k), g[0])
@@ -417,5 +436,23 @@ func desenha() -> void:
 		var p: Vector2 = (mundo.alvo * float(fator)).round()
 		for a in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:
 			for j in 3: P.draw_rect(Rect2(p + a * (4 + j) * k, Vector2(k, k)), Color("e0474c"))
-	if recado > 0: texto("Este aparelho não deixa abrir em tela cheia.", Vector2(size.x / 2, 60 * ui))
-	if fim >= 0: P.draw_rect(Rect2(Vector2.ZERO, size), Color("17141f", .8)); texto("Você morreu", size / 2 - Vector2(0, 46 * ui)); texto("%d zumbi%s" % [fim, " derrubado" if fim == 1 else "s derrubados"], size / 2); texto("Toque para jogar de novo", size / 2 + Vector2(0, 50 * ui), "d3b48a")
+## Aparelho fraco: se o jogo não segura 42 quadros por segundo, a folha desce um degrau (720, 640, 540, 480 linhas; o último é a definição do PlayStation).
+## Se descer não ajudar, o peso não está na tela: volta o degrau e para de mexer.
+const LINHAS := [720, 640, 540, 480]
+const LENTO := 1.0 / 42.0
+var degrau := 0; var conta_quadros := 0; var soma_tempo := 0.0; var media_antes := 0.0; var parou := false
+func mede_ritmo(dt: float) -> void:
+	if parou or em_pe or not mundo.comecou or dt > .25 or not OS.has_feature("web") and not teste_ritmo: return      # tranco de carregar sala não conta
+	conta_quadros += 1
+	if conta_quadros <= 45: return                                 # espera assentar
+	soma_tempo += dt
+	if conta_quadros < 150: return
+	var media := soma_tempo / (conta_quadros - 45); conta_quadros = 0; soma_tempo = 0.0
+	if media_antes > 0.0 and media > media_antes * .93: degrau -= 1; parou = true; muda_linhas(); return
+	if media <= LENTO: media_antes = 0.0; return
+	if degrau == LINHAS.size() - 1: parou = true; return
+	media_antes = media; degrau += 1; muda_linhas()
+var teste_ritmo := false
+func muda_linhas() -> void:
+	if OS.has_feature("web"): JavaScriptBridge.eval("window.linhasJogo=%d" % LINHAS[degrau], true)
+	tamanho()

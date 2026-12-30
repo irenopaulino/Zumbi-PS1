@@ -11,6 +11,7 @@ func testar() -> void:
 	var cena = load("res://Principal.tscn").instantiate()
 	root.add_child(cena)
 	await process_frame
+	var mapa: Mundo = cena.mundo; mapa.no_pronto = false; mapa.monta_antigo(); mapa.nascidos = 0; cena.tamanho(); mapa.nova()      # estes testes são do mapa antigo
 	var m: Mundo = cena.mundo
 	m.set_physics_process(false)
 	var q = m.quadro

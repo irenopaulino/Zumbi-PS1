@@ -62,14 +62,14 @@ func escura(m: Malha) -> void: for k in m.c.size(): m.c[k] *= Color(.7, .68, .68
 func abre() -> void:                                             # o jogo é só deitado; em tela mais quadrada (tablet) a lente abre para não cortar os lados
 	var a: float = Dentro.cameras()[maxi(0, atual)][2] if dentro and dentro.ativo() else Pronto.ABERTURA if no_pronto else CAMERAS[maxi(0, atual)][2]
 	cam.fov = rad_to_deg(2 * atan(tan(deg_to_rad(a) / 2) * maxf(1.0, LARGO_MINIMO / razao)))
-	if no_pronto and not (dentro and dentro.ativo()): cam.far = 110
+	if not (dentro and dentro.ativo()): cam.far = 110 if no_pronto else 66
 const LARGO_MINIMO := 1.5
 var razao := 1.78
 func tamanho(t: Vector2) -> void:
 	tela = t; razao = t.x / t.y; abre(); for m in lista: m.set_shader_parameter("grade", t)
 
 func _ready() -> void:
-	lista = []; materiais_cenario = []; cam.near = .08; cam.far = 66; add_child(cam); cam.make_current(); chao(); cabana(); carro(); poco(); mata(); fazenda(); serra = Serra.new(); add_child(serra); marcas.m = self; add_child(marcas); pronto = Pronto.new(); add_child(pronto); dentro = Dentro.new(); dentro.m = self; add_child(dentro); caixas.append_array(Pronto.solidos()); redondos.append_array(Pronto.TRATOR)
+	lista = []; materiais_cenario = []; cam.near = .08; cam.far = 66; add_child(cam); cam.make_current(); laco = Laco.new(); laco.m = self; add_child(laco); laco.hide(); marcas.m = self; add_child(marcas); pronto = Pronto.new(); add_child(pronto); dentro = Dentro.new(); dentro.m = self; add_child(dentro); caixas.append_array(Pronto.solidos()); redondos.append_array(Pronto.TRATOR)
 	var im := Image.create(1, 1, false, Image.FORMAT_RGB8); im.fill(Color("6a2a2a")); tinta_sangue = material(ImageTexture.create_from_image(im)); tinta_sangue.render_priority = 0
 	laser.mesh = risco; var ml := StandardMaterial3D.new(); ml.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; ml.vertex_color_use_as_albedo = true; ml.vertex_color_is_srgb = true; ml.cull_mode = BaseMaterial3D.CULL_DISABLED; laser.material_override = ml; laser.extra_cull_margin = 90; laser.layers = 1; add_child(laser)
 	for n in ["tiro", "seco", "tira", "poe", "acerta", "passo", "golpe", "soco", "cabeca", "capsula", "passo0", "passo1", "passo2", "corpo", "dor", "geme0", "geme1", "geme2"]: sons[n] = load("res://som/%s.wav" % n)
@@ -168,18 +168,23 @@ func mata() -> void:                                             # pinheiros: pl
 
 var laco: Laco
 var dentro: Dentro                                           # a casa por dentro
-var pronto: Pronto; var no_pronto := false                       # a fazenda nova, em cenário pronto
+var fresca := false                                              # acabou de arrumar o jogo e ninguém mexeu ainda
+var pronto: Pronto; var no_pronto := true                       # a fazenda nova, em cenário pronto
 var serra: Serra
 var faz: Fazenda; var porta_fechada := Rect2(16.85, 1.4, .3, 4.8)
 func fazenda() -> void:
 	faz = Fazenda.new(); add_child(faz)
-	barreira.append_array(Fazenda.barreiras()); barreira.append(porta_fechada); laco = Laco.new(); laco.m = self; add_child(laco); laco.hide(); redondos.append_array(Fazenda.circulos()); caixas.append_array(Fazenda.solidos())
-func monta_antigo() -> void: faz.prepara(); laco.show()          # só para quem escolhe o mapa antigo
+	barreira.append_array(Fazenda.barreiras()); barreira.append(porta_fechada); redondos.append_array(Fazenda.circulos()); caixas.append_array(Fazenda.solidos())
+## Cabana, mata e fazenda antiga: demoram a montar. Só entram quando alguém escolhe o mapa antigo.
+func monta_antigo() -> void:
+	if faz: return
+	chao(); cabana(); carro(); poco(); mata(); fazenda(); serra = Serra.new(); add_child(serra); laco.show()
+	for n in ["neblina", "alcance", "tom"]: tinta_sangue.set_shader_parameter(n, NEBLINA if n == "neblina" else null)
 # o portão da entrada e os mortos que esperam no milharal
 func fazenda_vive(dt: float) -> void:
 	var tem: bool = h.get("chave", false)
 	if not tem and h.p.distance_to(Fazenda.PORTAO) < 2.0 and h.get("aviso_item", 0.0) <= 0: laco.avisa("Portão trancado")
-	if tem and faz.vigia(h.p, dt): barreira.erase(porta_fechada)
+	if tem and faz and faz.vigia(h.p, dt): barreira.erase(porta_fechada)
 	laco.vive()
 
 # ---------- quem anda
@@ -283,12 +288,14 @@ func nova() -> void:
 	if homem: homem.queue_free(); h.sombra.queue_free()
 	for z in zumbis: z.g.queue_free(); z.sombra.queue_free()
 	zumbis = []; gotas = []; fagulhas = []; marcas.limpa(); for n in nodoas: n.queue_free()
-	nodoas = []; faz.aberto = false; faz.abertura = 0.0; if not barreira.has(porta_fechada): barreira.append(porta_fechada)
+	nodoas = []
+	if faz: faz.aberto = false; faz.abertura = 0.0; if not barreira.has(porta_fechada): barreira.append(porta_fechada)
 	homem = Gente.new(); add_child(homem); homem.monta(tex("homem")); h = {p = Vector2(.2, 3.2), v = Vector2.ZERO, giro = 0.0, fase = .25, vida = 4, tiros = PENTE, reserva = RESERVA, rec = 0.0, mira = 0.0, mirar = false, sobe = 0.0, espera = 0.0, coice = 0.0, soco = 0.0, chutando = false, golpe = 0, bateu = false, dor = 0.0, morto = 0.0, empurra = Vector2.ZERO, corre = false, arma = 0, outra = [], sombra = mancha(Vector3.ZERO, Vector2(.95, .7)), alvo3 = Vector3(3, 1, 3), a = Vector3(3, 1, 3), quem = null, mortos = 0}
 	quadro = preload("res://codigo/camera_ancorada.gd").new(); atual=-1; camera(0.0); for p in ([] if no_pronto else [Vector2(-6.8, 3.4), Vector2(9.6, 2.6), Vector2(2.4, -4.4)]): nasce(p)
 	laco.nova()
 	if no_pronto: entra_pronto()
 	if la_dentro: dentro.renasce()
+	fresca = true
 func entra_pronto() -> void:
 	h.p = Pronto.COMECO; h.giro = PI; atual = -1; pronto.qual = -1; camera(0.0)
 	marcas.prepara()
@@ -322,7 +329,7 @@ func anda_corpo(p: Vector2, d: Vector2, raio: float, proprio = null) -> Vector2:
 	var outros := []
 	if proprio != null and h.morto <= 0: outros.append([h.p, RAIO_HOMEM])
 	for z in zumbis:
-		if z != proprio and z.vida > 0: outros.append([z.p, DIST_MORDIDA-RAIO_HOMEM if z.bote>0 and proprio==null else RAIO_ZUMBI])
+		if not is_same(z, proprio) and z.vida > 0: outros.append([z.p, DIST_MORDIDA-RAIO_HOMEM if z.bote>0 and proprio==null else RAIO_ZUMBI])
 	var n := maxi(1, ceili(d.length() / .055))
 	for _i in n:
 		var antigo := p
@@ -378,7 +385,7 @@ func camera(dt: float) -> void:
 	var anterior := atual
 	camera_original()
 	if no_pronto and not dentro.ativo(): pronto.segue(cam, atual, h.p, dt, h.mirar, razao)
-	serra.visible = h.p.x < 80.0; serra.segue(cam.position)
+	if serra: serra.visible = h.p.x < 80.0; serra.segue(cam.position)
 	if atual != anterior:
 		if anterior >= 0: quadro.restante=.30
 		quadro.yaw=atan2(cam.basis.z.x,cam.basis.z.z)
@@ -439,10 +446,17 @@ const PARTES := [[Gente.CABECA, -1, .135], [Gente.PEITO, Gente.PESCOCO, .19], [G
 	[Gente.BRACO_D, Gente.ANTE_D, .075], [Gente.ANTE_D, Gente.MAO_D, .07], [Gente.BRACO_E, Gente.ANTE_E, .075], [Gente.ANTE_E, Gente.MAO_E, .07],
 	[Gente.COXA_D, Gente.CANELA_D, .105], [Gente.CANELA_D, Gente.PE_D, .10], [Gente.COXA_E, Gente.CANELA_E, .105], [Gente.CANELA_E, Gente.PE_E, .10]]
 func osso(z: Dictionary, k: int) -> Vector3: return z.g.esq.global_transform * z.g.esq.get_bone_global_pose(k).origin
-func trecho(z: Dictionary, q: Array) -> Array:                   # as duas pontas de uma parte do corpo
-	if q[1] < 0: var T: Transform3D = z.g.esq.global_transform * z.g.esq.get_bone_global_pose(q[0]); return [T * Vector3(0, .01, 0), T * Vector3(0, .15, 0)]
-	if q[0] == Gente.PEITO: return [osso(z, q[0]), osso(z, q[0]).lerp(osso(z, q[1]), .45)]      # o peito acaba no ombro: antes subia até o rosto e roubava o tiro da cabeça
-	return [osso(z, q[0]), osso(z, q[1])]
+func trecho(z: Dictionary, q: Array) -> Array: var k := PARTES.find(q) * 2; var p := trechos(z.g); return [p[k], p[k + 1]]
+func trechos(g: Gente) -> PackedVector3Array:                    # as duas pontas de cada parte do corpo, na ordem de PARTES. Só refaz a conta quando ele se mexe
+	var esq := g.esq; var T := esq.global_transform
+	if g.alvos_v == g.versao and g.alvos_T == T: return g.alvos
+	var p := PackedVector3Array()
+	for q: Array in PARTES:
+		var A: Transform3D = T * esq.get_bone_global_pose(q[0])
+		if q[1] < 0: p.append(A * Vector3(0, .01, 0)); p.append(A * Vector3(0, .15, 0)); continue
+		var b: Vector3 = T * esq.get_bone_global_pose(q[1]).origin
+		p.append(A.origin); p.append(A.origin.lerp(b, .45) if q[0] == Gente.PEITO else b)      # o peito acaba no ombro: antes subia até o rosto e roubava o tiro da cabeça
+	g.alvos = p; g.alvos_v = g.versao; g.alvos_T = T; return p
 func poe_cruz(p: Vector2) -> void: var folga := tela * .02; cruz = p.clamp(folga, tela - folga); solta = cruz - pe_da_cruz()
 func pe_da_cruz() -> Vector2: var q := Vector3(h.p.x, plano_mira(), h.p.y); return tela * .5 if cam.is_position_behind(q) else cam.unproject_position(q)
 func arrasta_cruz(d: Vector2) -> void: puxada += d.length(); poe_cruz(cruz + d)
@@ -464,14 +478,14 @@ func cruz_a_frente() -> void:                                    # nasce reta na
 		longe -= .15
 	if not cam.is_position_behind(o + d * .5): poe_cruz(cam.unproject_position(o + d * .5))
 func bate(o: Vector3, d: Vector3, longe: float) -> float:        # até onde um raio vai antes de parede ou chão
-	for c in caixas:
-		if c.has_point(o): continue
+	for c: AABB in caixas:
 		var hit = c.intersects_segment(o, o + d * longe)
-		if hit != null: longe = minf(longe, o.distance_to(hit))
+		if hit != null and not c.has_point(o): longe = minf(longe, o.distance_to(hit))
+	if d.y >= 0 and o.y >= Casa.CHAO_ALTO: return longe             # para cima ou reto na altura da arma nunca acha chão
 	var t := .1; var antes := 0.0
 	while t < longe:
-		var q := o + d * t
-		if q.y < Casa.altura(Vector2(q.x, q.z)):
+		var y := o.y + d.y * t
+		if y < Casa.CHAO_ALTO and y < Casa.altura(Vector2(o.x + d.x * t, o.z + d.z * t)):
 			for _i in 9: var meio := (antes + t) * .5; var w := o + d * meio; if w.y < Casa.altura(Vector2(w.x, w.z)): t = meio
 			else: antes = meio
 			return t
@@ -483,13 +497,17 @@ func mirado() -> void:
 	alvo = (cruz + balanco - Vector2(0, recuo)).clamp(Vector2.ZERO, tela)
 	var o := cam.project_ray_origin(alvo); var d := cam.project_ray_normal(alvo)
 	var fundo := bate(o, d, 60.0); var folga := 2 * tan(deg_to_rad(cam.fov) / 2) * .012; var melhor := INF; var rente := INF      # rente: a cruz passou do lado do zumbi, sem estar nele
-	for z in zumbis:
-		if z.vida <= 0 or (z.g.global_position - o).dot(d) < -1.0: continue
-		var nota := INF; var onde_t := 0.0; var parte := 0
-		for q in PARTES:
-			var ab := trecho(z, q); var par := Geometry3D.get_closest_points_between_segments(o, o + d * 60.0, ab[0], ab[1])
-			var t := (par[0] - o).dot(d); var r: float = par[0].distance_to(par[1]) / (q[2] + folga * t)
-			if t > .2 and r < nota: nota = r; onde_t = t; parte = q[0]
+	var fim := o + d * 60.0
+	for z: Dictionary in zumbis:
+		if z.vida <= 0: continue
+		var v: Vector3 = z.g.global_position - o; var s := v.dot(d)
+		if s < -1.0: continue
+		v.y += .9; s = v.dot(d); if (v - d * s).length() > 1.9 + folga * maxf(0, s + 2.0): continue      # a cruz passa longe dele: nem olha parte por parte
+		var nota := INF; var onde_t := 0.0; var parte := 0; var pontas := trechos(z.g)
+		for k in PARTES.size():
+			var par := Geometry3D.get_closest_points_between_segments(o, fim, pontas[k * 2], pontas[k * 2 + 1])
+			var t := (par[0] - o).dot(d); var r: float = par[0].distance_to(par[1]) / (PARTES[k][2] + folga * t)
+			if t > .2 and r < nota: nota = r; onde_t = t; parte = PARTES[k][0]
 		var pe := Vector3(z.p.x, Casa.altura(z.p), z.p.y); var eixo := Geometry3D.get_closest_points_between_segments(o, o + d * 60.0, pe, pe + Vector3(0, 1.75, 0)); var te := (eixo[0] - o).dot(d)
 		if eixo[0].distance_to(eixo[1]) < .45 and te < fundo + .05 and te < rente: rente = te
 		if nota < 1.0 and onde_t < fundo + .05 and onde_t < melhor: melhor = onde_t; h.quem = z; h.parte = parte
@@ -518,10 +536,12 @@ func mirado() -> void:
 		var b := homem.boca(); var r: Vector3 = h.alvo3 - b; var cheio := r.length(); var chega := cheio - .30
 		if cheio > .5:
 			for z in zumbis:
-				if z.vida <= 0 or z == h.quem: continue
-				for q in PARTES:
-					var ab := trecho(z, q); var par := Geometry3D.get_closest_points_between_segments(b, h.alvo3, ab[0], ab[1]); var t := b.distance_to(par[0])
-					if t < chega and par[0].distance_to(par[1]) < q[2]: chega = t; h.quem = z; h.parte = q[0]
+				if z.vida <= 0 or is_same(z, h.quem): continue
+				var w: Vector3 = z.g.global_position + Vector3(0, .9, 0) - b; if (w - r * (w.dot(r) / (cheio * cheio))).length() > 1.9: continue
+				var pontas := trechos(z.g)
+				for k in PARTES.size():
+					var par := Geometry3D.get_closest_points_between_segments(b, h.alvo3, pontas[k * 2], pontas[k * 2 + 1]); var t := b.distance_to(par[0])
+					if t < chega and par[0].distance_to(par[1]) < PARTES[k][2]: chega = t; h.quem = z; h.parte = PARTES[k][0]
 			if chega < cheio - .30: h.alvo3 = b + r / cheio * chega; h.desvio = true
 	# Parede entre a arma e o ponto: a bala para nela, e a cruz avisa.
 	if h.sobe > .8:
@@ -572,7 +592,7 @@ func chumbo(b: Vector3, d: Vector3) -> void:                     # a 12: de pert
 		if q == null: marcas.impacto(bateu, r, 1.0 if k == 0 else .3)
 		elif k > 0 and k < 5: q.g.fura(h.alvo3 + (r - d) * longe, d, h.parte)
 	for z in zumbis:
-		if z == q or z.vida <= 0: continue
+		if is_same(z, q) or z.vida <= 0: continue
 		var c := osso(z, Gente.PEITO); var t := (c - b).dot(d)
 		if t > .3 and t < minf(6.0, longe + .6) and (b + d * t).distance_to(c) < .22 + t * .07 and livre(b, c): reacao_tiro(z, Gente.PEITO); fere(z, 1.6, c, 2.2, Gente.PEITO)
 func atira() -> void:
@@ -696,6 +716,7 @@ func sacode(dt: float) -> void:                                   # tremor em po
 	treme = maxf(0, treme - dt * 2.6); chute *= exp(-13 * dt); var f := treme * treme * 9; var s := Vector2(sin(Time.get_ticks_msec() * .071) + sin(Time.get_ticks_msec() * .113), sin(Time.get_ticks_msec() * .089) + sin(Time.get_ticks_msec() * .131)) * f * .5 + chute
 	var u := 2 * tan(deg_to_rad(cam.fov) / 2) * cam.near / tela.y; cam.h_offset = roundf(s.x) * u * 40; cam.v_offset = roundf(s.y) * u * 40
 func _physics_process(dt: float) -> void:
+	if comecou: fresca = false
 	if dentro.passo(dt): riscos(); return
 	h.aviso_item=maxf(0,h.get("aviso_item",0.0)-dt)
 	var dt_camera := dt
@@ -809,7 +830,7 @@ func zumbi(z: Dictionary, dt: float) -> void:
 		var antes: float = z.cai; z.cai += dt; g.aplica(dt); var pe: Vector3 = g.global_transform * g.raiz; z.sombra.position = Vector3(pe.x, Casa.altura(Vector2(pe.x, pe.z)) + .013, pe.z)
 		if g.caiu and not z.get("tombou", false): z.tombou = true; toca("corpo", 0,pe); poeira(Vector3(pe.x, 0, pe.z), 9, .9); treme = maxf(treme, .22)
 		if antes < 1.4 and z.cai >= 1.4: var c: Vector3 = g.global_transform * g.gpos[Gente.PEITO]; suja(c, .42)
-		if z.cai > 14: g.queue_free(); z.sombra.queue_free(); zumbis.erase(z)
+		if z.cai > 14: g.queue_free(); z.sombra.queue_free(); for k in zumbis.size(): if is_same(zumbis[k], z): zumbis.remove_at(k); break
 		return
 	var e: Vector2 = h.p - z.p
 	z.voz_ferido = maxf(0.0,z.get("voz_ferido",0.0)-dt)
@@ -862,7 +883,7 @@ func zumbi(z: Dictionary, dt: float) -> void:
 		voz_zumbi(z,"ataca"); z.geme=randf_range(5.0,9.0)
 	elif e.length()<.84: quer=Vector2.ZERO
 	else:
-		var d := e.normalized(); for o in zumbis: if o != z and o.vida > 0 and o.p.distance_to(z.p) < 1.1: d += (z.p - o.p).normalized() * (1.1 - o.p.distance_to(z.p)) * 3.5
+		var d := e.normalized(); for o in zumbis: if not is_same(o, z) and o.vida > 0 and o.p.distance_to(z.p) < 1.1: d += (z.p - o.p).normalized() * (1.1 - o.p.distance_to(z.p)) * 3.5
 		var cadencia := 1.0 + .13 * sin(z.fase * TAU + g.lado_manca * 1.2) + .05 * cos(z.fase * TAU * 2.0)
 		d = rumo(z.p, d)
 		var pressa: float = z.vel * g.ritmo() * cadencia * (.80 if g.variante_zumbi==4 else 1.0) * (.45 if z.manca > 0 else 1.0); quer = d.normalized() * pressa

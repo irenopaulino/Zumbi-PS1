@@ -18,7 +18,7 @@ const TRATOR := [[X0 - 4.2, -11.65, 1.12], [X0 - 5.3, -11.0, .8], [X0 - 6.5, -10
 static var PORTA := para_mundo(Vector2(2.4, -3.1))                             # no pé da escada da varanda
 static var FUNDOS := para_mundo(Vector2(10.2, 5.4))                            # a porta da cozinha, do lado direito
 const ESTRADA := [Vector2(X0 + .4, -13.6), Vector2(X0 + .9, -14.6), Vector2(X0 + 3.4, -17.6), Vector2(X0 + 7.2, -20.6), Vector2(X0 + 10.6, -25.5), Vector2(X0 + 13.2, -32.0), Vector2(X0 + 15.4, -38.0)]
-var tela: Node3D; static var relevo := {}
+var tela: Node3D; static var relevo := PackedFloat32Array()
 
 static func no_pronto(p: Vector2) -> bool: return p.x > 150.0
 static func trilha(z: float) -> float: return X0 - 1.2 + 1.5 * sin((-z - 3.0) * .115)
@@ -26,19 +26,29 @@ static func da_casa(p: Vector2) -> Vector2: var d := Vector2(p.x - CASA.x, CASA.
 static func para_mundo(q: Vector2) -> Vector2: var d := q.rotated(-deg_to_rad(14)); return Vector2(CASA.x + d.x, CASA.y - d.y)
 static func prende(p: Vector2) -> Vector2:
 	var z := clampf(p.y, -19.0, -6.4); var c := trilha(z)
-	var L := [Vector2(clampf(p.x, c - 2.3, c + 2.3), z), p.clamp(CLAREIRA.position, CLAREIRA.end)]
-	for r in PATIO: L.append(para_mundo(da_casa(p).clamp(r.position, r.end)))
-	for k in ESTRADA.size() - 1: var c2 := Geometry2D.get_closest_point_to_segment(p, ESTRADA[k], ESTRADA[k + 1]); L.append(c2 + (p - c2).limit_length(1.7))
-	L.append(para_mundo(da_casa(p).clamp(Vector2(9.7, -2.5), Vector2(14.6, 6.6))))
-	var melhor := p; var d := INF
-	for q in L: if p.distance_squared_to(q) < d: d = p.distance_squared_to(q); melhor = q
-	return melhor
+	var q := Vector2(clampf(p.x, c - 2.3, c + 2.3), z); if q == p: return p
+	var melhor := q; var d := p.distance_squared_to(q); var e := 0.0
+	q = p.clamp(CLAREIRA.position, CLAREIRA.end); if q == p: return p
+	e = p.distance_squared_to(q); if e < d: d = e; melhor = q
+	var u := da_casa(p)
+	for r: Rect2 in PATIO:
+		q = para_mundo(u.clamp(r.position, r.end)); e = p.distance_squared_to(q)
+		if e < d: d = e; melhor = q
+	for k in ESTRADA.size() - 1:
+		var c2 := Geometry2D.get_closest_point_to_segment(p, ESTRADA[k], ESTRADA[k + 1]); q = c2 + (p - c2).limit_length(1.7); e = p.distance_squared_to(q)
+		if e < d: d = e; melhor = q
+	q = para_mundo(u.clamp(Vector2(9.7, -2.5), Vector2(14.6, 6.6)))
+	return q if p.distance_squared_to(q) < d else melhor
 static func altura(p: Vector2) -> float:
 	if p.y >= 0 or p.y <= -26 or absf(p.x - X0) >= 12: return 0.0
-	if relevo.is_empty(): relevo = JSON.parse_string(FileAccess.get_file_as_string("res://arte/pronto/fazenda_chao.json"))
-	var a: float = clampf((p.x - X0 - relevo.x0) / relevo.passo, 0, relevo.nx - 1.01); var b: float = clampf((-p.y - relevo.y0) / relevo.passo, 0, relevo.ny - 1.01)
-	var i := int(a); var j := int(b); var n := int(relevo.nx); var H: Array = relevo.h
-	return lerpf(lerpf(H[j * n + i], H[j * n + i + 1], a - i), lerpf(H[(j + 1) * n + i], H[(j + 1) * n + i + 1], a - i), b - j)
+	if relevo.is_empty(): le_relevo()
+	var a := clampf((p.x - X0 - RX) / RP, 0, RN - 1.01); var b := clampf((-p.y - RY) / RP, 0, RM - 1.01)
+	var i := int(a); var j := int(b); var k := j * RN + i
+	return lerpf(lerpf(relevo[k], relevo[k + 1], a - i), lerpf(relevo[k + RN], relevo[k + RN + 1], a - i), b - j)
+static var RX := 0.0; static var RY := 0.0; static var RP := 1.0; static var RN := 1; static var RM := 1
+static func le_relevo() -> void:
+	var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://arte/pronto/fazenda_chao.json"))
+	RX = d.x0; RY = d.y0; RP = d.passo; RN = int(d.nx); RM = int(d.ny); relevo = PackedFloat32Array(d.h)
 static func solidos() -> Array:
 	var L := [AABB(Vector3(X0 - 5.2, 0, -12.5), Vector3(1.9, 1.75, 1.7)), AABB(Vector3(X0 - 7.4, .3, -11.6), Vector3(2.4, 1.4, 1.7))]
 	for k in 14:                                                               # a casa é torta para os eixos: vai em fatias

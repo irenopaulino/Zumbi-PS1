@@ -34,12 +34,7 @@ static func solidos() -> Array:
 		AABB(Vector3(27, 0, -18), Vector3(12.6, 5.5, 6.5)), AABB(Vector3(41.9, 0, -27), Vector3(7.2, 5.5, 7.0))]
 
 func _ready() -> void:
-	position = ORIGEM
-## Montar esta fazenda é o mais demorado do jogo inteiro. Só acontece quando alguém escolhe o mapa antigo.
-var montada := false
-func prepara() -> void:
-	if montada: return
-	montada = true; RT.seed = 8; R.seed = 4
+	position = ORIGEM; RT.seed = 8; R.seed = 4
 	monta(); fecha(self)
 	for lado in [-1.0, 1.0]: folha(lado)
 

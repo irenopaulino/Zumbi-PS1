@@ -15,7 +15,11 @@ func executa() -> void:
 	await process_frame
 	var m: Mundo = P.mundo; m.mudo = true
 	for novo in [false, true]:
-		P.inicio(novo); m.comecou = true; m.laco.acordados = true; m.laco.fila = []; await physics_frame
+		P.inicio(novo)
+		# sempre os mesmos dois: o da frente em pé. Com o curvado na frente a bala passa por cima da cabeça dele e pega o de trás, e está certo.
+		while m.zumbis.size() > 0: m.zumbis[0].g.queue_free(); m.zumbis[0].sombra.queue_free(); m.zumbis.remove_at(0)
+		seed(7); m.nascidos = 0; m.nasce(Vector2(2, 3)); m.nasce(Vector2(3, 3))
+		m.comecou = true; m.laco.acordados = true; m.laco.fila = []; await physics_frame
 		while m.zumbis.size() > 2: var u: Dictionary = m.zumbis.pop_back(); u.g.queue_free(); u.sombra.queue_free()
 		var C: Array = Pronto.CAMERAS if novo else Mundo.CAMERAS; var R := RandomNumberGenerator.new(); R.seed = 11
 		var n := 0; var parte := 0; var certo := 0; var pior := 0.0; var rumo := 0.0; var errou := {}; var fora := 0; var vazio := 0; var tras := 0; var tras_ok := 0; var sem := []; var na_frente := 0; var injusto := 0; var fila_ok := 0; var fila_n := 0
