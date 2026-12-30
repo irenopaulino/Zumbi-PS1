@@ -481,7 +481,7 @@ func arrasta(f: float, t: float, bote: float, perto := 0.0, quieto := false) -> 
 		braco(l, o + Vector3((.15 + .05 * sin(t * 2.3 + l)) * l, -.14 + .10 * sin(t * 1.6 + l * 2) + .12 * k, .44 + .08 * k), Vector3(.7 * l, -.8, 0), Quaternion.from_euler(Vector3(-.5, .75 * -l, 0)), b)
 
 # ---------- física do corpo
-var raiz := Vector3(0, .95, 0); var mira := []; var mola := []; var giro_v := []; var ggiro := []; var gpos := []; var pano := []; var tempo := randf() * 50; var folego := 0.0; var firme := 1.0
+var raiz := Vector3(0, .95, 0); var mira := []; var mola := []; var giro_v := []; var ggiro := []; var gpos := []; var pano := []; var tempo := randf() * 50; var folego := 0.0; var sopro := randf() * TAU; var firme := 1.0
 var onde_estava := Vector3.INF; var vel := Vector3.ZERO; var acel := Vector3.ZERO; var tomba := Vector3.ZERO; var baque := 0.0; var baque_v := 0.0
 const DOBRA := [.12, .24, .28, .30, .45, .42, .50, .50, .42, .50, .50, .1, .1, .1, .1, .1, .1]      # até onde a pancada entorta cada junta
 const DURO := [260., 150., 130., 120., 110., 80., 70., 90., 80., 70., 90., 300., 300., 300., 300., 300., 300.]
@@ -516,7 +516,8 @@ func corpo_mole(dt: float) -> void:
 		var m: Vector3 = mola[k]
 		if m.length() > .0005: fixo[k] = fixo[k] * Quaternion(m.normalized(), m.length())
 	baque_v += (-baque * 220 - baque_v * 13) * dt; baque = clampf(baque + baque_v * dt, -.10, .05); raiz.y += baque
-	var r := sin(tempo * lerpf(1.7, 5.2, folego)) * lerpf(.012, .055, folego) * firme; fixo[PEITO] = fixo[PEITO] * Quaternion(Vector3.RIGHT, -r); fixo[CABECA] = fixo[CABECA] * Quaternion.from_euler(Vector3(r * .8 + .025 * sin(tempo * .83), .05 * sin(tempo * .57 + 2) * firme, .02 * sin(tempo * .71)))
+	sopro = fmod(sopro + dt * lerpf(1.7, 5.2, folego), TAU)      # soma aos poucos: multiplicar pelo tempo de jogo fazia ele tremer cada vez mais depressa
+	var r := sin(sopro) * lerpf(.012, .055, folego) * firme; fixo[PEITO] = fixo[PEITO] * Quaternion(Vector3.RIGHT, -r); fixo[CABECA] = fixo[CABECA] * Quaternion.from_euler(Vector3(r * .8 + .025 * sin(tempo * .83), .05 * sin(tempo * .57 + 2) * firme, .02 * sin(tempo * .71)))
 	fixo[BRACO_D] = fixo[BRACO_D] * Quaternion(Vector3.BACK, r * .5); fixo[BRACO_E] = fixo[BRACO_E] * Quaternion(Vector3.BACK, -r * .5)
 func soma_ossos() -> void:
 	for o in 17:

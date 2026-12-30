@@ -173,7 +173,8 @@ var serra: Serra
 var faz: Fazenda; var porta_fechada := Rect2(16.85, 1.4, .3, 4.8)
 func fazenda() -> void:
 	faz = Fazenda.new(); add_child(faz)
-	barreira.append_array(Fazenda.barreiras()); barreira.append(porta_fechada); laco = Laco.new(); laco.m = self; add_child(laco); redondos.append_array(Fazenda.circulos()); caixas.append_array(Fazenda.solidos())
+	barreira.append_array(Fazenda.barreiras()); barreira.append(porta_fechada); laco = Laco.new(); laco.m = self; add_child(laco); laco.hide(); redondos.append_array(Fazenda.circulos()); caixas.append_array(Fazenda.solidos())
+func monta_antigo() -> void: faz.prepara(); laco.show()          # só para quem escolhe o mapa antigo
 # o portão da entrada e os mortos que esperam no milharal
 func fazenda_vive(dt: float) -> void:
 	var tem: bool = h.get("chave", false)

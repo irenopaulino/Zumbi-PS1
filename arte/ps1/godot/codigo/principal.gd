@@ -106,9 +106,16 @@ func sincroniza_tela_web() -> void:
 		var r:=area(nome)
 		areas.append([r.position.x/size.x,r.position.y/size.y,r.size.x/size.x,r.size.y/size.y])
 	JavaScriptBridge.eval("window.layoutJogo("+JSON.stringify(areas)+")",true)
+var carregando := false
+func abre_antigo() -> void:                                      # o mapa antigo demora: avisa antes de montar
+	if carregando: return
+	carregando = true; for k in 3: await get_tree().process_frame
+	if not mundo.comecou: inicio()                               # se tocou em Jogar nesse meio tempo, vale o Jogar
+	carregando = false
 func inicio(nova_fazenda := false) -> void:
 	mundo.dentro.recomeca()
 	if nova_fazenda: mundo.no_pronto = true; tamanho(); mundo.nova()
+	else: mundo.monta_antigo()
 	mundo.comecou = true
 	sincroniza_tela_web()
 func tela_cheia() -> void:
@@ -235,7 +242,7 @@ func clique(p: Vector2, i: int) -> void:
 	if area("som").has_point(p): mundo.mudo = not mundo.mudo; return
 	if not mundo.comecou:
 		if area("abre_cheia").has_point(p): tela_cheia(); inicio(true)
-		elif area("abre_assim").has_point(p): inicio()
+		elif area("abre_assim").has_point(p): abre_antigo()
 		return
 	if fim >= 0: fim = -1; mundo.nova(); return
 	if i < 0:
@@ -373,6 +380,7 @@ func desenha() -> void:
 		P.draw_rect(Rect2(Vector2.ZERO, size), Color("17141f", .72)); escreve("A Cabana na Mata", -118, 32, "d3dcc0"); escreve("Teste em PS1", -84, 16, "d3b48a")
 		var L := ["Alavanca: andar    Até o fim: correr", "Toque: soco    Segure: chute"] if mundo.toque else ["WASD: andar    Shift: correr    E: soco / segure: chute", "Botão direito: mirar e soltar    Clique: atirar"]
 		for i in L.size(): escreve(L[i], -52 + i * 26, 16, "d3dcc0")
+		if carregando: escreve("Carregando o mapa antigo...", 61, 16, "d3b48a"); return
 		for b in [["abre_cheia", "4a1a1c", "Jogar", 61], ["abre_assim", "333a3c", "Mapa antigo (cabana)", 120]]: P.draw_rect(area(b[0]), Color("17141f")); P.draw_rect(area(b[0]).grow(-3 * gi()), Color(b[1])); escreve(b[2], b[3], 16, "d3dcc0")
 		return
 	for i in 4: P.draw_rect(Rect2((8 + i * 11) * k, 8 * k, 10 * k, 7 * k), Color("17141f")); P.draw_rect(Rect2((9 + i * 11) * k, 9 * k, 8 * k, 5 * k), Color("934a4c" if i < h.vida else "333a3c"))
