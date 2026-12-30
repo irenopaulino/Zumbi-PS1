@@ -4,6 +4,6 @@
 
 - O projeto já aponta para ele em `export_presets.cfg` (`custom_template/release`).
 - Para refazer: baixe o código do Godot 4.6-stable e o emsdk 4.0.20 e rode `GODOT=... EMSDK=... bash faz.sh size thin`. O zip sai em `bin/`.
-- **Peças que não existem aqui:** `SubViewportContainer`, `Label3D`/`RichTextLabel` e outros controles avançados, corpos de física, `NavigationAgent`. Se o jogo passar a usar alguma, tire o corte em `faz.sh` e refaça.
+- **Peças que não existem aqui:** `SubViewportContainer` e outros controles avançados de janela, corpos de física, `NavigationAgent`. Se o jogo passar a usar alguma, tire o corte em `faz.sh` e refaça.
 
 Godot Engine: licença MIT, © Juan Linietsky, Ariel Manzur e colaboradores. https://godotengine.org/license
