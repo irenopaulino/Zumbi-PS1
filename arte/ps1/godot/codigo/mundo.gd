@@ -309,6 +309,7 @@ func entra_pronto() -> void:
 				m.shader = load("res://codigo/%s_fora.gdshader" % n); var t: Texture2D = m.get_shader_parameter("tex")
 				for q in ["homem", "zumbi"]: if t and t.resource_path.ends_with("arte/%s.png" % q): m.set_shader_parameter("tex", load("res://arte/dentro/pele_%s.png" % q))
 	pronto.mostra(atual)
+var fraco := false                                               # o aparelho não segura 50 quadros por segundo (quem mede é a tela)
 var nascidos := 0
 # a câmera do momento mostra quem está em pé neste ponto?
 func no_quadro(p: Vector2) -> bool:
@@ -838,12 +839,20 @@ func zumbi(z: Dictionary, dt: float) -> void:
 	if z.geme < 0:
 		z.geme = randf_range(7.0,13.0)
 		if comecou and h.morto <= 0 and z.bote <= 0 and z.dor <= 0 and e.length() < 11.0: voz_zumbi(z,"geme")
-	z.empurra *= exp(-(5.0 if z.dor>.6 else 7.0) * dt); z.p = anda_corpo(z.p, z.empurra * dt, RAIO_ZUMBI, z); z.manca = maxf(0, z.manca - dt); var quer := Vector2.ZERO
+	z.empurra *= exp(-(5.0 if z.dor>.6 else 7.0) * dt)
+	if z.empurra.length_squared() > .000001 or z.v.length() < .05: z.p = anda_corpo(z.p, z.empurra * dt, RAIO_ZUMBI, z)      # andando, o passo lá embaixo já separa os corpos
+	z.manca = maxf(0, z.manca - dt); var quer := Vector2.ZERO
 	z.quieto = z.get("quieto", 1.0) + dt if z.v.length() < .06 and z.dor <= 0 and z.bote <= 0 else 0.0      # só vira parado depois de parar de verdade: não fica trocando de pose
-	g.arrasta(z.fase, tempo + z.vel * 40, 0.0, smoothstep(3.4, 1.3, e.length()) if comecou and h.morto <= 0 else 0.0, z.quieto > .3)
-	pose_ferido(z,g,dt)
+	var visto := no_quadro(z.p)
+	# De perto, ferido ou mordendo, o corpo é refeito em todo passo. De longe basta o ritmo da gravação (30 por segundo), menos na hora de mirar; fora da tela, 10.
+	z.espera = z.get("espera", 0.0) + dt; z.turno = z.get("turno", zumbis.size()) + 1
+	var calmo: bool = z.dor <= 0 and z.bote <= 0 and z.get("reacao", 0.0) <= 0 and z.empurra.length_squared() < .0025
+	var posa: bool = not calmo or z.turno % (6 if not visto else 2 if fraco or (e.length() > 4.0 and not h.mirar) else 1) == 0
+	if posa:
+		g.arrasta(z.fase, tempo + z.vel * 40, 0.0, smoothstep(3.4, 1.3, e.length()) if comecou and h.morto <= 0 else 0.0, z.quieto > .3)
+		pose_ferido(z,g,z.espera)
 	# fora do quadro ele geme antes e só morde depois: o jogador tem como saber
-	if no_quadro(z.p): z.oculto = 0.0
+	if visto: z.oculto = 0.0
 	elif e.length() < 3.0:
 		if z.get("oculto", 0.0) <= 0.0 and comecou and h.morto <= 0: voz_zumbi(z, "geme"); z.geme = randf_range(7.0, 13.0)
 		z.oculto = z.get("oculto", 0.0) + dt
@@ -896,7 +905,7 @@ func zumbi(z: Dictionary, dt: float) -> void:
 			toca("passo%d" % (randi()%3),-14,Vector3(z.p.x,.07,z.p.y))
 	if e.length() > .1 and z.bote<=0: z.giro = lerp_angle(z.giro, atan2(e.x, e.y), 1 - exp(-3.5 * dt))
 	g.position = Vector3(z.p.x, Casa.altura(z.p), z.p.y); g.rotation.y = z.giro; z.sombra.position = Vector3(z.p.x, Casa.altura(z.p) + .013, z.p.y)
-	g.aplica(dt)
+	if posa: g.aplica(z.espera); z.espera = 0.0
 func riscos() -> void:                                           # laser, clarão e sangue
 	risco.clear_surfaces(); var arma: bool = h.mirar and h.sobe >= .85 and h.rec <= 0 and h.morto <= 0 and h.soco <= 0 and comecou
 	if arma:
@@ -925,3 +934,20 @@ func riscos() -> void:                                           # laser, clarã
 	for g in L:
 		for q in [-x - y, x - y, x + y, -x - y, x + y, -x + y]: risco.surface_set_color(g[2]); risco.surface_add_vertex(g[0] + q * g[1])
 	risco.surface_end()
+
+# ---------- preparo atrás do menu
+## A placa de vídeo só monta uma tinta na primeira vez que ela aparece, e isso trava o jogo: o primeiro tiro, o primeiro sangue, a primeira porta.
+## Aqui cada tinta aparece uma vez, menor que um ponto, enquanto o menu está na tela; depois as salas da casa são lidas uma a uma. Apertou Jogar, para.
+func aquece() -> void:
+	for k in 3: await get_tree().process_frame
+	var q := QuadMesh.new(); q.size = Vector2.ONE * .0004; var L := [laser.material_override, tinta_sangue]
+	for n in ["dentro", "dentro_alfa", "dentro_soma", "gente_dentro", "zumbi_dentro"]: var mt := ShaderMaterial.new(); mt.shader = load("res://codigo/%s.gdshader" % n); mt.set_shader_parameter("tex", tinta_sangue.get_shader_parameter("tex")); L.append(mt)
+	marcas.mm.set_instance_transform(0, Transform3D(Basis().scaled(Vector3.ONE * .0004), cam.global_transform * Vector3(0, 0, -.5))); marcas.mm.visible_instance_count = 1
+	for mt: Material in L:
+		var o := MeshInstance3D.new(); o.mesh = q; o.material_override = mt; o.position = Vector3(0, 0, -.5); cam.add_child(o)
+		await get_tree().process_frame; await get_tree().process_frame; o.queue_free()
+	if marcas.total == 0: marcas.mm.visible_instance_count = 0
+	for i in Dentro.SALAS.size():
+		for k in 3: await get_tree().process_frame
+		if comecou: return
+		if not dentro.nos.has(i): dentro.carrega(i); dentro.nos[i].pai.visible = false

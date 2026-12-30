@@ -1,0 +1,5 @@
+#!/bin/bash
+# monta o motor só com o que o jogo usa. Uso: faz.sh <size|speed> <none|full>
+cd "${GODOT:?pasta com o codigo do Godot 4.6-stable}" && source "${EMSDK:?pasta do emsdk 4.0.20}/emsdk_env.sh"
+DES=""; for m in astcenc basis_universal bcdec betsy bmp camera csg cvtt dds enet etcpak fbx glslang gltf godot_physics_2d godot_physics_3d gridmap hdr interactive_music jolt_physics jpg jsonrpc ktx lightmapper_rd mbedtls meshoptimizer mobile_vr mono mp3 msdfgen multiplayer navigation_2d navigation_3d objectdb_profiler openxr raycast regex svg text_server_adv tga theora tinyexr upnp vhacd webrtc websocket webxr xatlas_unwrap zip; do DES="$DES module_${m}_enabled=no"; done
+exec scons platform=web target=template_release threads=no dlink_enabled=no javascript_eval=yes optimize=$1 lto=$2 debug_symbols=no deprecated=yes vulkan=no minizip=no brotli=no graphite=no disable_physics_2d=yes disable_physics_3d=yes disable_navigation_2d=yes disable_navigation_3d=yes disable_xr=yes disable_advanced_gui=yes module_text_server_fb_enabled=yes $DES -j4

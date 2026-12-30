@@ -16,6 +16,7 @@ func ex() -> void:
 	verifica(roda(P, func(d): return [.040, .034, .026, .022][d], 3000) == 3, "aparelho fraco desce até segurar")
 	verifica(roda(P, func(d): return [.030, .022, .02, .02][d], 3000) == 1, "desce só o que precisa")
 	verifica(roda(P, func(_d): return 1.0 / 30, 3000) == 0 and P.parou, "se descer não ajuda, volta e para")
-	verifica(roda(P, func(_d): return .4, 600) == 0, "tranco de carregar não conta")
+	verifica(roda(P, func(d): return [.30, .25, .20, .16][d], 3000) == 3, "aparelho muito lento também desce")
+	verifica(roda(P, func(_d): return .7, 600) == 0, "tranco de carregar não conta")
 	P.degrau = 1; P.tamanho(); verifica(P.fator == 2, "degrau baixo mantém o jogo na metade da folha"); P.degrau = 0; P.tamanho()
 	print("falhas ", falhas); quit(1 if falhas else 0)

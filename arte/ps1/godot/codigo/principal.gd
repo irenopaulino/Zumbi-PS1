@@ -3,8 +3,9 @@ extends Control
 @onready var mundo: Mundo = $Tela/Janela/Mundo
 var ponto := 3; var fator := 3; var ui := 1.0; var alav := -1; var alav_v := Vector2.ZERO; var fundo_alav := false; var dedo := -1; var dedo_fino := .5; var hora_dedo := 0; var relogio_teste := 0; var fim := -1; var recado := 0.0; var fonte: FontFile = load("res://arte/mortos.ttf")
 func _ready() -> void:
+	$Tela.texture = $Tela/Janela.get_texture()
 	fonte.antialiasing = TextServer.FONT_ANTIALIASING_NONE; fonte.hinting = TextServer.HINTING_NONE; fonte.subpixel_positioning = TextServer.SUBPIXEL_POSITIONING_DISABLED
-	mundo.toque = DisplayServer.is_touchscreen_available() and OS.has_feature("mobile") or OS.has_feature("web_android") or OS.has_feature("web_ios"); mundo.morreu.connect(func(n): fim = n); get_viewport().size_changed.connect(tamanho); mundo.dentro.mudou.connect(tamanho); tamanho(); prepara_tela_web(); $Painel.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR; $Painel.draw.connect(desenha); cruzeta.set_anchors_preset(PRESET_FULL_RECT); cruzeta.mouse_filter = MOUSE_FILTER_IGNORE; add_child(cruzeta); cruzeta.draw.connect(desenha_cruz)
+	mundo.toque = DisplayServer.is_touchscreen_available() and OS.has_feature("mobile") or OS.has_feature("web_android") or OS.has_feature("web_ios"); mundo.morreu.connect(func(n): fim = n); get_viewport().size_changed.connect(tamanho); mundo.dentro.mudou.connect(tamanho); tamanho(); prepara_tela_web(); $Painel.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR; $Painel.draw.connect(desenha); cruzeta.set_anchors_preset(PRESET_FULL_RECT); cruzeta.mouse_filter = MOUSE_FILTER_IGNORE; add_child(cruzeta); cruzeta.draw.connect(desenha_cruz); mundo.aquece()
 ## O jogo é só deitado. Em pé ele para, solta os dedos e pede para virar.
 var em_pe := false
 func tamanho() -> void:
@@ -12,7 +13,7 @@ func tamanho() -> void:
 	mundo.process_mode = Node.PROCESS_MODE_DISABLED if em_pe else Node.PROCESS_MODE_INHERIT
 	$Tela.visible = not em_pe
 	if em_pe: larga_dedos(); sincroniza_tela_web(); return
-	ponto = maxi(1, roundi(size.y / 240)); fator = ponto; dentro_da_casa(); $Tela.stretch_shrink = fator; ui = maxf(1, size.y / 400.0 if mundo.toque else size.y / 720.0); mundo.tamanho((size / fator).ceil()); sincroniza_tela_web()
+	ponto = maxi(1, roundi(size.y / 240)); fator = ponto; dentro_da_casa(); $Tela/Janela.size = Vector2i(size / fator); ui = maxf(1, size.y / 400.0 if mundo.toque else size.y / 720.0); mundo.tamanho((size / fator).ceil()); sincroniza_tela_web()
 var la := false; var filtro_fora: Material; var filtro_dentro: ShaderMaterial
 func dentro_da_casa() -> void:                                   # la dentro: quadro mais fino e saida de video de console
 	la = mundo.no_pronto or (mundo.dentro != null and mundo.dentro.ativo())   # a fazenda nova e a casa
@@ -307,7 +308,7 @@ func _process(dt: float) -> void:
 	if not teste: mundo.direcao = (alav_v if alav >= 0 else Vector2(T.call(KEY_D, KEY_RIGHT) - T.call(KEY_A, KEY_LEFT), T.call(KEY_S, KEY_DOWN) - T.call(KEY_W, KEY_UP))) if mundo.comecou else Vector2.ZERO; mundo.correr = fundo_alav or Input.is_physical_key_pressed(KEY_SHIFT)
 	var seta := Input.MOUSE_MODE_HIDDEN if mundo.comecou and mundo.h.mirar and fim < 0 else Input.MOUSE_MODE_VISIBLE
 	if Input.mouse_mode != seta: Input.mouse_mode = seta
-	recado -= dt; mede_ritmo(dt)
+	recado -= dt; var agora := Time.get_ticks_usec(); mede_ritmo((agora - quadro_antes) / 1000000.0); quadro_antes = agora      # relógio de verdade: o dt do motor para em 0,13 s
 	var a := retrato()
 	if a != visto: visto = a; $Painel.queue_redraw()
 	var mexe := cruz_viva()
@@ -440,14 +441,14 @@ func desenha_cruz() -> void:
 ## Se descer não ajudar, o peso não está na tela: volta o degrau e para de mexer.
 const LINHAS := [720, 640, 540, 480]
 const LENTO := 1.0 / 42.0
-var degrau := 0; var conta_quadros := 0; var soma_tempo := 0.0; var media_antes := 0.0; var parou := false
+var quadro_antes := 0; var degrau := 0; var conta_quadros := 0; var soma_tempo := 0.0; var media_antes := 0.0; var parou := false
 func mede_ritmo(dt: float) -> void:
-	if parou or em_pe or not mundo.comecou or dt > .25 or not OS.has_feature("web") and not teste_ritmo: return      # tranco de carregar sala não conta
+	if parou or em_pe or not mundo.comecou or dt > .5 or not OS.has_feature("web") and not teste_ritmo: return      # tranco de carregar sala não conta
 	conta_quadros += 1
 	if conta_quadros <= 45: return                                 # espera assentar
 	soma_tempo += dt
 	if conta_quadros < 150: return
-	var media := soma_tempo / (conta_quadros - 45); conta_quadros = 0; soma_tempo = 0.0
+	var media := soma_tempo / (conta_quadros - 45); conta_quadros = 0; soma_tempo = 0.0; mundo.fraco = mundo.fraco or media > .020
 	if media_antes > 0.0 and media > media_antes * .93: degrau -= 1; parou = true; muda_linhas(); return
 	if media <= LENTO: media_antes = 0.0; return
 	if degrau == LINHAS.size() - 1: parou = true; return

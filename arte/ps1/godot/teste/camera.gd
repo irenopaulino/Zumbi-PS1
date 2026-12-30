@@ -82,7 +82,6 @@ func testar() -> void:
 	drag.relative=Vector2(30,0)
 	cena._input(drag)
 	verificar(cena.alav==1 and m.h.mirar and m.cruz.x>antes.x,"movimento e mira simultâneos")
-	cena.get_node("Tela").stretch=false
 	for tamanho in [Vector2i(422,195),Vector2i(426,240),Vector2i(320,240)]:
 		m.get_viewport().size=tamanho
 		m.tamanho(Vector2(tamanho))
